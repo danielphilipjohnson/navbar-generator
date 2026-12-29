@@ -35,7 +35,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
         <div className="flex items-center gap-4 overflow-x-auto">
           {items.map((item) => (
             <div key={item.id} className="relative">
-              {item.isCta ? (
+              {item.isCta && item.type === "link" ? (
                 <button
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
                   style={{ backgroundColor: brandColor, fontSize: sized }}

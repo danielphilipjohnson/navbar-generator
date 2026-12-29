@@ -250,7 +250,7 @@ function EditPanel({ items, setItems }: EditPanelProps) {
   const changeItemType = (id: string, newType: string) => {
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item;
-      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta ? { isCta: true as const } : {}) };
+      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta && newType === "link" ? { isCta: true as const } : {}) };
       if (newType === "dropdown") {
         const children = "children" in item && item.children ? item.children : [{ id: `${id}-1`, label: "New Link", href: "/new-link" }];
         return { ...base, type: "dropdown" as const, children };
