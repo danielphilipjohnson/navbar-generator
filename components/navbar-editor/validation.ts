@@ -83,6 +83,8 @@ export function validateProjectState(state: unknown): ValidationResult {
   if (!devices.includes(s.device as string)) errors.push("device must be desktop|tablet|mobile");
   if (s.tokens !== undefined && (typeof s.tokens !== "object" || s.tokens === null || Array.isArray(s.tokens))) errors.push("tokens must be an object");
   if (s.mappings !== undefined && (typeof s.mappings !== "object" || s.mappings === null || Array.isArray(s.mappings))) errors.push("mappings must be an object");
+  if (s.themeMode !== undefined && s.themeMode !== "light" && s.themeMode !== "dark") errors.push("themeMode must be light|dark");
+  if (s.customFonts !== undefined && !Array.isArray(s.customFonts)) errors.push("customFonts must be an array");
   return { valid: errors.length === 0, errors };
 }
 

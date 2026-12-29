@@ -407,6 +407,12 @@ export default function NavbarEditor() {
                 tokens={tokens}
                 mappings={mappings}
                 onMappingChange={(slot, value) => dispatch(actions.setMapping(slot, value))}
+                onSetTokens={(t) => dispatch(actions.setTokens(t))}
+                themeMode={state.themeMode}
+                onThemeModeChange={(m) => dispatch(actions.setThemeMode(m))}
+                customFonts={state.customFonts}
+                onAddFont={(f) => dispatch(actions.addCustomFont(f))}
+                onRemoveFont={(n) => dispatch(actions.removeCustomFont(n))}
                 colorSettings={colorSettings}
                 onColorSettingChange={(label, value) => setColorSettings(prev => ({ ...prev, [label]: value }))}
               />

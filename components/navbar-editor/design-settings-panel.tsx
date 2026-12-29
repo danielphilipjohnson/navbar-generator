@@ -1,26 +1,48 @@
 import { useState } from "react";
 import type { AppearanceSettings } from "./types";
-import type { DesignTokens, SemanticMappings, SemanticSlot, TokenValue } from "@/lib/design-tokens";
-import { resolveTokenValue, SEMANTIC_SLOTS } from "@/lib/design-tokens";
+import type { DesignTokens, SemanticMappings, SemanticSlot, TokenValue, ThemeFormat } from "@/lib/design-tokens";
+import { resolveTokenValue, resolveToken, SEMANTIC_SLOTS, parseTheme } from "@/lib/design-tokens";
 import { THEME_PRESETS, DESIGN_CATEGORIES, CATEGORY_META, GROUP_ORDER, inputStyle, type SettingField } from "./settings-config";
 import { LayoutSelector } from "./layout-selector";
 import { SpacingBox } from "./spacing-box";
 import { TokenField } from "./token-field";
+import { saveTheme, listThemes, deleteTheme } from "@/lib/theme-store";
 
-export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyTheme, tokens, mappings, onMappingChange, colorSettings, onColorSettingChange }: {
+export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyTheme, tokens, mappings, onMappingChange, onSetTokens, themeMode, onThemeModeChange, customFonts, onAddFont, onRemoveFont, colorSettings, onColorSettingChange }: {
   appearance: AppearanceSettings;
   onAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
   onApplyTheme: (theme: Partial<AppearanceSettings>) => void;
   tokens: DesignTokens;
   mappings: SemanticMappings;
   onMappingChange: (slot: SemanticSlot, value: TokenValue) => void;
+  onSetTokens: (tokens: DesignTokens) => void;
+  themeMode: "light" | "dark";
+  onThemeModeChange: (mode: "light" | "dark") => void;
+  customFonts: { name: string; stylesheetUrl?: string; weights?: string[] }[];
+  onAddFont: (font: { name: string; stylesheetUrl?: string; weights?: string[] }) => void;
+  onRemoveFont: (name: string) => void;
   colorSettings: Record<string, TokenValue>;
   onColorSettingChange: (label: string, value: TokenValue) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [preset, setPreset] = useState("Modern SaaS");
-  const [importFormat, setImportFormat] = useState("v4");
+  const [importFormat, setImportFormat] = useState<ThemeFormat>("tailwind-v4");
   const [importText, setImportText] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
+  const [savedThemes, setSavedThemes] = useState(() => listThemes());
+  const [themeName, setThemeName] = useState("");
+  const [newFontName, setNewFontName] = useState("");
+  const [newFontUrl, setNewFontUrl] = useState("");
+
+  const handleImport = async () => {
+    setImportError(null);
+    try {
+      const parsed = await parseTheme({ format: importFormat, content: importText });
+      onSetTokens(parsed);
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : "Failed to parse theme");
+    }
+  };
   const allIds = ["themes", ...DESIGN_CATEGORIES.map(c => c.id), "accessibility", "customcss"];
   const sections = GROUP_ORDER.map(group => ({ group, items: allIds.filter(id => CATEGORY_META[id].group === group) }));
   const active = DESIGN_CATEGORIES.find(c => c.id === openId);
@@ -130,15 +152,15 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         ))}
       </div>
 
-      {/* Import design system (presentational for now) */}
+      {/* Import design system */}
       <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 2 }}>Import design system</div>
       <div style={{ fontSize: 12, color: "#9ca3af", marginBottom: 10 }}>Use your existing website&apos;s design tokens.</div>
       {([
-        ["v4", "Tailwind CSS v4 — CSS theme", true],
-        ["v3", "Tailwind CSS v3 — configuration", false],
-        ["cssvars", "CSS custom properties", false],
-        ["tokens", "Design tokens JSON", false],
-      ] as const).map(([id, label, enabled]) => (
+        ["tailwind-v4", "Tailwind CSS v4 — @theme CSS"],
+        ["tailwind-v3", "Tailwind CSS v3 — JS/TS config"],
+        ["css-vars", "CSS custom properties"],
+        ["tokens-json", "Design tokens JSON (DTCG)"],
+      ] as const).map(([id, label]) => (
         <label
           key={id}
           style={{
@@ -148,41 +170,27 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
             padding: "4px 0",
             fontSize: 13,
             fontWeight: 500,
-            color: enabled ? "#1a1a2e" : "#d1d5db",
-            cursor: enabled ? "pointer" : "not-allowed",
+            color: "#1a1a2e",
+            cursor: "pointer",
           }}
         >
           <input
             type="radio"
             name="import-format"
             checked={importFormat === id}
-            disabled={!enabled}
-            onChange={() => enabled && setImportFormat(id)}
-            style={{ accentColor: "#6366f1", cursor: enabled ? "pointer" : "not-allowed" }}
+            onChange={() => setImportFormat(id)}
+            style={{ accentColor: "#6366f1", cursor: "pointer" }}
           />
           {label}
         </label>
       ))}
 
-      <div style={{
-        marginTop: 12,
-        border: "1px dashed #d1d5db",
-        borderRadius: 10,
-        padding: "18px 12px",
-        textAlign: "center",
-        color: "#6b7280",
-      }}>
-        <div style={{ fontSize: 18, marginBottom: 4 }}>⬆</div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Import theme file</div>
-        <div style={{ fontSize: 11, color: "#9ca3af" }}>app.css, globals.css, theme.css</div>
-      </div>
-
-      <div style={{ fontSize: 12, color: "#9ca3af", margin: "12px 0 6px" }}>Or paste your configuration</div>
+      <div style={{ fontSize: 12, color: "#9ca3af", margin: "12px 0 6px" }}>Paste your configuration</div>
       <textarea
         value={importText}
         onChange={e => setImportText(e.target.value)}
-        placeholder={"@theme {\n  --color-brand: #6366f1;\n}"}
-        rows={4}
+        placeholder={importFormat === "tailwind-v4" ? "@theme {\n  --color-brand: #6366f1;\n}" : importFormat === "tailwind-v3" ? "module.exports = { theme: { extend: { colors: { brand: '#6366f1' } } } }" : importFormat === "tokens-json" ? '{ "color": { "brand": { "value": "#6366f1" } } }' : ":root {\n  --brand: #6366f1;\n}"}
+        rows={5}
         style={{
           width: "100%",
           boxSizing: "border-box",
@@ -197,6 +205,122 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
           background: "#fff",
         }}
       />
+      <button
+        onClick={handleImport}
+        disabled={!importText.trim()}
+        style={{
+          marginTop: 8,
+          width: "100%",
+          padding: "8px 12px",
+          background: importText.trim() ? "#6366f1" : "#e5e7eb",
+          color: "#fff",
+          border: "none",
+          borderRadius: 8,
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: importText.trim() ? "pointer" : "default",
+        }}
+      >
+        Import tokens
+      </button>
+      {importError && (
+        <div style={{ marginTop: 6, fontSize: 12, color: "#ef4444" }}>{importError}</div>
+      )}
+      {Object.keys(tokens.colors).length > 0 && !importError && (
+        <div style={{ marginTop: 6, fontSize: 12, color: "#16a34a" }}>
+          ✓ {Object.keys(tokens.colors).length} colour tokens loaded
+        </div>
+      )}
+
+      {/* Theme mode toggle */}
+      <div style={{ marginTop: 16, borderTop: "1px solid #f3f4f6", paddingTop: 14 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 8 }}>Colour mode</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          {(["light", "dark"] as const).map(m => (
+            <button
+              key={m}
+              onClick={() => onThemeModeChange(m)}
+              style={{
+                flex: 1,
+                padding: "8px 12px",
+                border: "2px solid",
+                borderColor: themeMode === m ? "#6366f1" : "#e5e7eb",
+                borderRadius: 8,
+                background: themeMode === m ? "#f5f3ff" : "#fff",
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#1a1a2e",
+                cursor: "pointer",
+                textTransform: "capitalize",
+              }}
+            >
+              {m === "light" ? "☀️ Light" : "🌙 Dark"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Custom fonts */}
+      <div style={{ marginTop: 16, borderTop: "1px solid #f3f4f6", paddingTop: 14 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 8 }}>Custom fonts</div>
+        {customFonts.map(f => (
+          <div key={f.name} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 12, color: "#374151" }}>
+            <span style={{ flex: 1, fontWeight: 600 }}>{f.name}</span>
+            {f.stylesheetUrl && <span style={{ color: "#9ca3af", fontSize: 10 }}>🔗</span>}
+            <button onClick={() => onRemoveFont(f.name)} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 13 }}>✕</button>
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+          <input value={newFontName} onChange={e => setNewFontName(e.target.value)} placeholder="Font name" style={{ ...inputStyle, flex: 1 }} />
+          <input value={newFontUrl} onChange={e => setNewFontUrl(e.target.value)} placeholder="Stylesheet URL (optional)" style={{ ...inputStyle, flex: 1 }} />
+          <button
+            onClick={() => { if (newFontName.trim()) { onAddFont({ name: newFontName.trim(), stylesheetUrl: newFontUrl.trim() || undefined }); setNewFontName(""); setNewFontUrl(""); } }}
+            style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 7, padding: "0 12px", cursor: "pointer", fontWeight: 600 }}
+          >+</button>
+        </div>
+      </div>
+
+      {/* Save / reuse theme */}
+      <div style={{ marginTop: 16, borderTop: "1px solid #f3f4f6", paddingTop: 14 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 8 }}>Save theme</div>
+        <div style={{ display: "flex", gap: 6 }}>
+          <input value={themeName} onChange={e => setThemeName(e.target.value)} placeholder="Theme name (e.g. Acme Corp)" style={{ ...inputStyle, flex: 1 }} />
+          <button
+            onClick={() => {
+              if (!themeName.trim()) return;
+              saveTheme({
+                name: themeName.trim(),
+                version: 1,
+                createdAt: Date.now(),
+                tokens: { light: tokens, dark: tokens },
+                fonts: customFonts,
+                mappings,
+              });
+              setSavedThemes(listThemes());
+              setThemeName("");
+            }}
+            style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 7, padding: "0 14px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}
+          >
+            Save
+          </button>
+        </div>
+        {savedThemes.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            {savedThemes.map(t => (
+              <div key={t.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: 12 }}>
+                <span style={{ flex: 1, fontWeight: 600, color: "#374151" }}>{t.name} <span style={{ color: "#9ca3af", fontWeight: 400 }}>v{t.version}</span></span>
+                <button
+                  onClick={() => { onSetTokens(t.tokens.light); }}
+                  style={{ background: "#f5f3ff", border: "1px solid #c7c2f5", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 600, color: "#6366f1", cursor: "pointer" }}
+                >
+                  Load
+                </button>
+                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); }} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 12 }}>✕</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Map design tokens */}
       <div style={{ marginTop: 20, borderTop: "1px solid #f3f4f6", paddingTop: 14 }}>
@@ -218,27 +342,51 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
           ))}
         </div>
 
-        {SEMANTIC_SLOTS.map(({ slot, label }) => {
-          const mv = mappings[slot];
-          return (
-            <div key={slot} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <span style={{
-                width: 18, height: 18, borderRadius: 5, flexShrink: 0,
-                background: resolveTokenValue(mv, tokens) ?? "#e5e7eb",
-                border: "1px solid #e5e7eb",
-              }} />
-              <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "#374151" }}>{label}</span>
-              <select
-                value={mv.kind === "token" ? mv.token : ""}
-                onChange={e => onMappingChange(slot, e.target.value ? { kind: "token", token: e.target.value } : { kind: "inherit" })}
-                style={{ ...inputStyle, width: 140 }}
-              >
-                <option value="">Inherit theme</option>
-                {Object.keys(tokens.colors).map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
+        {(() => {
+          const groups = [...new Set(SEMANTIC_SLOTS.map(s => s.group))];
+          return groups.map(group => (
+            <div key={group} style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#9ca3af", marginBottom: 6 }}>{group}</div>
+              {SEMANTIC_SLOTS.filter(s => s.group === group).map(({ slot, label }) => {
+                const mv = mappings[slot];
+                const resolved = resolveToken(slot, mv, tokens);
+                const tokenOptions = slot === "fontFamily" ? Object.keys(tokens.fontFamily)
+                  : slot === "fontSize" ? Object.keys(tokens.fontSize)
+                  : slot === "fontWeight" ? Object.keys(tokens.fontWeight)
+                  : slot === "borderRadius" ? Object.keys(tokens.borderRadius)
+                  : slot === "menuShadow" ? Object.keys(tokens.shadows)
+                  : Object.keys(tokens.colors);
+                return (
+                  <div key={slot} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                    <span style={{
+                      width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                      background: resolved && slot !== "fontFamily" && slot !== "fontSize" && slot !== "fontWeight" ? resolved : "#e5e7eb",
+                      border: "1px solid #e5e7eb",
+                      fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center",
+                    }}>{slot === "fontFamily" || slot === "fontSize" || slot === "fontWeight" ? "Aa" : ""}</span>
+                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "#374151" }}>{label}</span>
+                    <select
+                      value={mv.kind === "token" ? mv.token : mv.kind === "custom" ? "__custom__" : ""}
+                      onChange={e => {
+                        if (e.target.value === "") onMappingChange(slot, { kind: "inherit" });
+                        else if (e.target.value === "__custom__") onMappingChange(slot, { kind: "custom", value: resolved ?? "#6366f1" });
+                        else onMappingChange(slot, { kind: "token", token: e.target.value });
+                      }}
+                      style={{ ...inputStyle, width: 140 }}
+                    >
+                      <option value="">Inherit theme</option>
+                      {tokenOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                      <option value="__custom__">Custom…</option>
+                    </select>
+                    {mv.kind === "custom" && (
+                      <input type="color" value={mv.value} onChange={e => onMappingChange(slot, { kind: "custom", value: e.target.value })} style={{ width: 28, height: 24, borderRadius: 4, border: "1px solid #e5e7eb", cursor: "pointer" }} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          ));
+        })()}
 
         <div style={{ fontSize: 11, color: "#9ca3af", margin: "12px 0 6px" }}>Live preview</div>
         <div style={{

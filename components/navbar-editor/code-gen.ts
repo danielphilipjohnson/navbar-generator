@@ -31,6 +31,7 @@ const pxToTailwind = (px: number, axis: "p" | "px" | "py" | "m" = "p") => {
 export const generateNavCode = (items: NavItem[], appearance: AppearanceSettings, mappings: SemanticMappings) => {
   const cleanItems = stripIds(items);
   const itemsJson = JSON.stringify(cleanItems, null, 2);
+  const mappingsJson = JSON.stringify(mappings, null, 2);
   const semanticClasses = [
     tokenClass("bg", mappings.navbarBackground),
     tokenClass("text", mappings.linkColor),
@@ -38,6 +39,9 @@ export const generateNavCode = (items: NavItem[], appearance: AppearanceSettings
     tokenClass("bg", mappings.ctaBackground),
     tokenClass("text", mappings.ctaText),
     tokenClass("bg", mappings.menuSurface),
+    tokenClass("border", mappings.borderColor),
+    tokenClass("rounded", mappings.borderRadius),
+    tokenClass("shadow", mappings.menuShadow),
   ].filter(Boolean).join(" ");
   const navClass = [
     pxToTailwind(appearance.padding, "px"),
@@ -58,6 +62,7 @@ export const navAppearance = ${appearanceJson};
 // Semantic classes reference the imported design tokens by name, so the
 // exported navbar adapts automatically when the design system changes.
 export const navSemanticClasses = "${semanticClasses}";
+export const navTokenMappings = ${mappingsJson};
 
 export const navItems = ${itemsJson};
 
