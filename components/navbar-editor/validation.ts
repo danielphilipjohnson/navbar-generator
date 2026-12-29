@@ -97,7 +97,9 @@ export function migrateProject(parsed: { version: number; state: unknown }): Pro
   if (parsed.version > PROJECT_VERSION) return null;
   if (parsed.version === PROJECT_VERSION) {
     const result = validateProjectState(parsed.state);
-    return result.valid ? (parsed.state as ProjectState) : null;
+    if (!result.valid) return null;
+    const state = parsed.state as ProjectState;
+    return { ...state, selectedSub: state.selectedSub ?? null };
   }
   return null;
 }

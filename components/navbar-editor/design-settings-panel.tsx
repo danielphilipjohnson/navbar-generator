@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Sun, Moon, Link2, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AppearanceSettings } from "./types";
 import type { DesignTokens, SemanticMappings, SemanticSlot, TokenValue, ThemeFormat } from "@/lib/design-tokens";
 import { resolveTokenValue, resolveToken, SEMANTIC_SLOTS, parseTheme } from "@/lib/design-tokens";
@@ -7,6 +8,11 @@ import { LayoutSelector } from "./layout-selector";
 import { SpacingBox } from "./spacing-box";
 import { TokenField } from "./token-field";
 import { saveTheme, listThemes, deleteTheme } from "@/lib/theme-store";
+
+function CategoryIcon({ id, size = 14, color = "#6b7280" }: { id: string; size?: number; color?: string }) {
+  const Icon = CATEGORY_META[id].icon;
+  return <Icon size={size} color={color} style={{ flexShrink: 0 }} />;
+};
 
 export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyTheme, tokens, mappings, onMappingChange, onSetTokens, themeMode, onThemeModeChange, customFonts, onAddFont, onRemoveFont, colorSettings, onColorSettingChange }: {
   appearance: AppearanceSettings;
@@ -227,8 +233,8 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         <div style={{ marginTop: 6, fontSize: 12, color: "#ef4444" }}>{importError}</div>
       )}
       {Object.keys(tokens.colors).length > 0 && !importError && (
-        <div style={{ marginTop: 6, fontSize: 12, color: "#16a34a" }}>
-          ✓ {Object.keys(tokens.colors).length} colour tokens loaded
+        <div style={{ marginTop: 6, fontSize: 12, color: "#16a34a", display: "flex", alignItems: "center", gap: 4 }}>
+          <Check size={12} /> {Object.keys(tokens.colors).length} colour tokens loaded
         </div>
       )}
 
@@ -254,7 +260,10 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 textTransform: "capitalize",
               }}
             >
-              {m === "light" ? "☀️ Light" : "🌙 Dark"}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, justifyContent: "center" }}>
+                {m === "light" ? <Sun size={13} /> : <Moon size={13} />}
+                {m === "light" ? "Light" : "Dark"}
+              </span>
             </button>
           ))}
         </div>
@@ -266,8 +275,8 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         {customFonts.map(f => (
           <div key={f.name} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 12, color: "#374151" }}>
             <span style={{ flex: 1, fontWeight: 600 }}>{f.name}</span>
-            {f.stylesheetUrl && <span style={{ color: "#9ca3af", fontSize: 10 }}>🔗</span>}
-            <button onClick={() => onRemoveFont(f.name)} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 13 }}>✕</button>
+            {f.stylesheetUrl && <Link2 size={11} color="#9ca3af" />}
+            <button onClick={() => onRemoveFont(f.name)} aria-label={`Remove font ${f.name}`} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={13} /></button>
           </div>
         ))}
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
@@ -315,7 +324,7 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 >
                   Load
                 </button>
-                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); }} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 12 }}>✕</button>
+                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); }} aria-label={`Delete theme ${t.name}`} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
               </div>
             ))}
           </div>
@@ -505,14 +514,15 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 border: "none",
                 cursor: "pointer",
                 color: "#374151",
-                fontSize: 15,
-                lineHeight: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              ‹
+              <ChevronLeft size={15} />
             </button>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e" }}>
-              {CATEGORY_META[openId].icon} {CATEGORY_META[openId].label}
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", display: "flex", alignItems: "center", gap: 6 }}>
+              <CategoryIcon id={openId} color="#6366f1" /> {CATEGORY_META[openId].label}
             </span>
           </div>
           <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
@@ -561,9 +571,9 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 onMouseEnter={e => { e.currentTarget.style.background = "#f9fafb" }}
                 onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
               >
-                <span>{CATEGORY_META[id].icon}</span>
+                <CategoryIcon id={id} />
                 <span style={{ flex: 1 }}>{CATEGORY_META[id].label}</span>
-                <span style={{ color: "#c4b5fd", fontSize: 13 }}>›</span>
+                <ChevronRight size={13} color="#c4b5fd" style={{ flexShrink: 0 }} />
               </button>
             ))}
           </div>

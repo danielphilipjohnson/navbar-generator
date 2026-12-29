@@ -1,10 +1,14 @@
-import type { InspectorPanelProps, NavItem } from "./types";
+import { X, Target, PanelRightClose } from "lucide-react";
+import type { InspectorPanelProps, NavItem, SubSelection } from "./types";
 import { DropdownEditor } from "./dropdown-editor";
 import { MegaMenuEditor } from "./mega-menu-editor";
+import { Breadcrumbs } from "./breadcrumbs";
 import { inputStyle } from "./settings-config";
 import { typeColor } from "./edit-panel";
 
-export function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose }: InspectorPanelProps) {
+export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDelete, onClose, onSelect, onToggleCollapse }: InspectorPanelProps) {
+  const handleSelectSub = (s: SubSelection | null) => onSelect(item.id, s);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <div style={{
@@ -19,31 +23,55 @@ export function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose
         <span style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           Inspector
         </span>
-        <button
-          onClick={onClose}
-          aria-label="Close inspector"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            background: "#f4f4f8",
-            border: "none",
-            cursor: "pointer",
-            color: "#374151",
-            fontSize: 16,
-            lineHeight: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          ✕
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          {onToggleCollapse && (
+            <button
+              onClick={onToggleCollapse}
+              aria-label="Collapse inspector"
+              title="Collapse inspector"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 8,
+                background: "#f4f4f8",
+                border: "none",
+                cursor: "pointer",
+                color: "#374151",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <PanelRightClose size={15} />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            aria-label="Close inspector"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              background: "#f4f4f8",
+              border: "none",
+              cursor: "pointer",
+              color: "#374151",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
       </div>
 
+      <Breadcrumbs crumbs={crumbs} onNavigate={(id, s) => onSelect(id, s)} />
+
       <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
-      <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a2e", marginBottom: 6 }}>
-        {item.isCta ? `🎯 ${item.label}` : item.label}
+      <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a2e", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
+        {item.isCta && <Target size={14} color="#6366f1" style={{ flexShrink: 0 }} />}
+        {item.label}
       </div>
       <span style={{
         fontSize: 10,
@@ -142,12 +170,12 @@ export function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose
 
       {item.type === "dropdown" && (
         <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: 4 }}>
-          <DropdownEditor item={item} onUpdate={onUpdate} />
+          <DropdownEditor item={item} onUpdate={onUpdate} selectedSub={sub} onSelectSub={handleSelectSub} />
         </div>
       )}
       {item.type === "mega" && (
         <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: 4 }}>
-          <MegaMenuEditor item={item} onUpdate={onUpdate} />
+          <MegaMenuEditor item={item} onUpdate={onUpdate} selectedSub={sub} onSelectSub={handleSelectSub} />
         </div>
       )}
 

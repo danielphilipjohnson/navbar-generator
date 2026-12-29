@@ -1,9 +1,10 @@
 import type * as React from "react";
 import { useRef, useState, useEffect, useCallback } from "react";
-import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
+import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem, SubSelection } from "./types";
+import { subSelectionEquals } from "./store";
 import { resolveTokenValue } from "@/lib/design-tokens";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, selectedSub, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings, onContextMenuItem, searchQuery }: NavbarPreviewProps) {
   const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || appearance.bgColor;
   const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
   const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || appearance.textColor;
@@ -104,6 +105,18 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   };
 
   const isMobileDevice = device === "mobile";
+  const editMode = interactionMode === "edit";
+  const isSub = (id: string, s: SubSelection) => editMode && selectedId === id && subSelectionEquals(selectedSub, s);
+  const subRing = (active: boolean): React.CSSProperties => active ? { outline: "2px solid #6366f1", outlineOffset: 1, borderRadius: 6 } : {};
+  const query = searchQuery?.trim().toLowerCase() ?? "";
+  const matchesSearch = (text: string | undefined) => !!query && !!text && text.toLowerCase().includes(query);
+  const searchRing = (matched: boolean): React.CSSProperties => matched ? { outline: "2px dashed #f59e0b", outlineOffset: 2, borderRadius: 6 } : {};
+  const ctx = (id: string, sub: SubSelection | null) => (e: React.MouseEvent) => {
+    if (!editMode || !onContextMenuItem) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onContextMenuItem(e, id, sub);
+  };
   const navStyle: React.CSSProperties = {
     background: stickyMode === "transparent-solid" && !scrolled ? "transparent" : navBg,
     height: navHeight,
@@ -139,6 +152,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
       )}
       <div
         className="relative"
+        onContextMenu={ctx(item.id, null)}
         style={interactionMode === "edit" && selectedId && selectedId !== item.id ? { opacity: 0.35, transition: "opacity 0.15s" } : { transition: "opacity 0.15s" }}
       >
         {selectedId === item.id && (
@@ -148,17 +162,24 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         )}
         {item.isCta && item.type === "link" ? (
           <button
-            onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
+            onClick={() => { if (editMode) onSelectItem?.(item.id); }}
             aria-label={a11y.ariaLabels ? `${item.label} (call to action)` : undefined}
-            style={{ backgroundColor: ctaBg, fontSize: sized, color: "#fff", border: "none", borderRadius: `${borderRadius}px`, padding: "8px 18px", fontWeight: 600, cursor: "pointer", marginLeft: 8, ...(selectedId === item.id ? { boxShadow: focusRingStyle } : {}) }}
+            style={{ backgroundColor: ctaBg, fontSize: sized, color: "#fff", border: "none", borderRadius: `${borderRadius}px`, padding: "8px 18px", fontWeight: 600, cursor: "pointer", marginLeft: 8, ...(selectedId === item.id ? { boxShadow: focusRingStyle } : {}), ...searchRing(matchesSearch(item.label)) }}
           >
             {item.label}
           </button>
         ) : (
           <button
             onClick={(e) => {
-              if (interactionMode === "preview") toggleMenu(e, item.id);
-              else onSelectItem?.(item.id);
+              if (!editMode) { toggleMenu(e, item.id); return; }
+              onSelectItem?.(item.id);
+              if (item.type === "dropdown" || item.type === "mega") {
+                if (activeMenu === item.id) { setActiveMenu(null); return; }
+                const root = rootRef.current?.getBoundingClientRect();
+                const btn = e.currentTarget.getBoundingClientRect();
+                setDropdownLeft(root ? btn.left - root.left : 0);
+                setActiveMenu(item.id);
+              }
             }}
             onMouseEnter={() => handleMenuEnter(item.id)}
             aria-expanded={activeMenu === item.id}
@@ -172,6 +193,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               color: linkColor,
               outline: "none",
               ...(selectedId === item.id ? { boxShadow: focusRingStyle } : {}),
+              ...searchRing(matchesSearch(item.label)),
             }}
             onFocus={e => { if (a11y.focusRing) e.currentTarget.style.boxShadow = focusRingStyle; }}
             onBlur={e => { e.currentTarget.style.boxShadow = selectedId === item.id ? focusRingStyle : "none"; }}
@@ -232,11 +254,11 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
             <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 20 }}>
               {visibleItems.map(item => (
                 <div key={item.id}>
-                  <button onClick={() => { setActiveMenu(activeMenu === item.id ? null : item.id); if (item.type === "link") setMobileOpen(false); }} style={{ width: "100%", textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 18, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+                  <button onClick={() => { if (editMode) { onSelectItem?.(item.id); return; } setActiveMenu(activeMenu === item.id ? null : item.id); if (item.type === "link") setMobileOpen(false); }} style={{ width: "100%", textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 18, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
                     {item.label} {(item.type === "dropdown" || item.type === "mega") && "▾"}
                   </button>
                   {activeMenu === item.id && item.type === "dropdown" && (item as DropdownNavItem).children?.map(c => (
-                    <div key={c.id} style={{ paddingLeft: 16, padding: "8px 0 8px 16px", fontSize: 15, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{c.label}</div>
+                    <div key={c.id} onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(item.id, { kind: "child", childId: c.id }); } }} style={{ paddingLeft: 16, padding: "8px 0 8px 16px", fontSize: 15, borderBottom: `${borderWidth}px solid ${borderColor}`, ...subRing(isSub(item.id, { kind: "child", childId: c.id })) }}>{c.label}</div>
                   ))}
                 </div>
               ))}
@@ -249,7 +271,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
             {visibleItems.map(item => (
               <div key={item.id}>
                 <button
-                  onClick={() => setExpandedAccordion(expandedAccordion === item.id ? null : item.id)}
+                  onClick={() => { if (editMode) { onSelectItem?.(item.id); return; } setExpandedAccordion(expandedAccordion === item.id ? null : item.id); }}
                   aria-expanded={expandedAccordion === item.id}
                   style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: "14px 20px", fontSize: 15, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}
                 >
@@ -258,8 +280,8 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 </button>
                 {expandedAccordion === item.id && (item.type === "dropdown" || item.type === "mega") && (
                   <div style={{ paddingLeft: 20, background: hoverBg }}>
-                    {(item as DropdownNavItem).children?.map(c => <div key={c.id} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{c.label}</div>)}
-                    {(item as MegaNavItem).columns?.flatMap(c => c.links).map((l, i) => <div key={i} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{l.label}</div>)}
+                    {(item as DropdownNavItem).children?.map(c => <div key={c.id} onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(item.id, { kind: "child", childId: c.id }); } }} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}`, ...subRing(isSub(item.id, { kind: "child", childId: c.id })) }}>{c.label}</div>)}
+                    {(item as MegaNavItem).columns?.flatMap((c, ci) => c.links.map((l, li) => ({ l, ci, li }))).map(({ l, ci, li }) => <div key={`${ci}-${li}`} onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(item.id, { kind: "link", columnIndex: ci, linkIndex: li }); } }} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}`, ...subRing(isSub(item.id, { kind: "link", columnIndex: ci, linkIndex: li })) }}>{l.label}</div>)}
                   </div>
                 )}
               </div>
@@ -270,7 +292,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         return (
           <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 100, ...baseStyle, borderBottom: `${borderWidth}px solid ${borderColor}`, boxShadow: menuShadowStyle, animation: animStyle }} role="menu">
             {visibleItems.map(item => (
-              <button key={item.id} onClick={() => { setMobileOpen(false); if (item.type !== "link") setActiveMenu(item.id); }} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "14px 20px", fontSize: 15, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+              <button key={item.id} onClick={() => { if (editMode) { onSelectItem?.(item.id); return; } setMobileOpen(false); if (item.type !== "link") setActiveMenu(item.id); }} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "14px 20px", fontSize: 15, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
                 {item.label}
               </button>
             ))}
@@ -285,7 +307,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               <button onClick={() => setMobileOpen(false)} aria-label="Close menu" style={{ position: "absolute", top: 12, right: 12, background: "none", border: "none", fontSize: 18, cursor: "pointer", color: linkColor }}>✕</button>
               <div style={{ marginTop: 32, display: "flex", flexDirection: "column" }}>
                 {visibleItems.map(item => (
-                  <button key={item.id} onClick={() => { if (item.type === "link") setMobileOpen(false); else setActiveMenu(activeMenu === item.id ? null : item.id); }} style={{ textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 16, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+                  <button key={item.id} onClick={() => { if (editMode) { onSelectItem?.(item.id); return; } if (item.type === "link") setMobileOpen(false); else setActiveMenu(activeMenu === item.id ? null : item.id); }} style={{ textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 16, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
                     {item.label} {(item.type === "dropdown" || item.type === "mega") && "▾"}
                   </button>
                 ))}
@@ -325,7 +347,17 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         return (
           <div role="menu" className="absolute overflow-hidden z-[100]" style={{ top: "calc(100% + 8px)", left: dropdownLeft, minWidth: appearance.menuWidth, background: navBg, border: `${borderWidth}px solid ${borderColor}`, borderRadius, boxShadow: menuShadowStyle, animation: animStyle }}>
             {dd.children?.map((child, idx) => (
-              <div key={child.id} role="menuitem" tabIndex={0} className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors" style={{ color: linkColor, borderBottom: idx < dd.children.length - 1 ? `${borderWidth}px solid ${borderColor}` : "none" }} onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
+              <div
+                key={child.id}
+                role="menuitem"
+                tabIndex={0}
+                className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors"
+                onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(dd.id, { kind: "child", childId: child.id }); } }}
+                onContextMenu={ctx(dd.id, { kind: "child", childId: child.id })}
+                style={{ color: linkColor, borderBottom: idx < dd.children.length - 1 ? `${borderWidth}px solid ${borderColor}` : "none", ...subRing(isSub(dd.id, { kind: "child", childId: child.id })), ...searchRing(matchesSearch(child.label)) }}
+                onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
+              >
                 {child.label}
               </div>
             ))}
@@ -340,9 +372,13 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         return (
           <div role="menu" className="absolute left-0 right-0 top-full z-[100] py-7 flex flex-wrap max-h-[70vh] overflow-y-auto px-4 sm:px-[60px]" style={{ gap: megaGridGap, background: navBg, borderBottom: `${borderWidth}px solid ${borderColor}`, boxShadow: menuShadowStyle, animation: animStyle, fontFamily }}>
             {mega.columns?.map((col, ci) => (
-              <div key={ci} style={{ width: megaColumnWidth, flexShrink: 0 }}>
+              <div key={ci} style={{ width: megaColumnWidth, flexShrink: 0, ...subRing(isSub(mega.id, { kind: "column", columnIndex: ci })) }} onContextMenu={ctx(mega.id, { kind: "column", columnIndex: ci })}>
                 {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) ? (
-                  <div className="rounded-2xl p-4 flex flex-col text-white overflow-hidden" style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}>
+                  <div
+                    className="rounded-2xl p-4 flex flex-col text-white overflow-hidden"
+                    onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "column", columnIndex: ci }); } }}
+                    style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)", ...(editMode ? { cursor: "pointer" } : {}) }}
+                  >
                     {col.feature.badge && <span className="self-start bg-white/90 text-gray-900 text-[10px] font-bold rounded-full px-2 py-0.5 mb-2">{col.feature.badge}</span>}
                     {col.feature.image && <div className="w-full h-20 rounded-lg mb-2 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${col.feature.image})` }} />}
                     <div className="text-sm font-bold leading-snug mb-0.5">{col.feature.title}</div>
@@ -351,12 +387,23 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                   </div>
                 ) : (
                   <>
-                    <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: linkColor, opacity: 0.5 }}>
+                    <div
+                      className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5"
+                      onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "column", columnIndex: ci }); } }}
+                      style={{ color: linkColor, opacity: 0.5, ...(editMode ? { cursor: "pointer" } : {}), ...searchRing(matchesSearch(col.heading)) }}
+                    >
                       {col.icon && <span aria-hidden="true">{col.icon}</span>}{col.heading}
                     </div>
                     {col.desc && <div className="text-xs mb-3 leading-snug" style={{ color: linkColor, opacity: 0.6 }}>{col.desc}</div>}
                     {col.links.map((link, li) => (
-                      <div key={li} role="menuitem" className="mb-2.5 cursor-pointer group">
+                      <div
+                        key={li}
+                        role="menuitem"
+                        className="mb-2.5 cursor-pointer group"
+                        onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "link", columnIndex: ci, linkIndex: li }); } }}
+                        onContextMenu={ctx(mega.id, { kind: "link", columnIndex: ci, linkIndex: li })}
+                        style={{ ...subRing(isSub(mega.id, { kind: "link", columnIndex: ci, linkIndex: li })), ...searchRing(matchesSearch(link.label)) }}
+                      >
                         <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: linkColor }}>
                           {link.icon && <span aria-hidden="true">{link.icon}</span>}{link.label}
                         </div>
@@ -372,7 +419,13 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 {mega.grid.heading && <div className="text-[11px] font-bold uppercase tracking-widest mb-3" style={{ color: linkColor, opacity: 0.5 }}>{mega.grid.heading}</div>}
                 <div className="grid gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${megaGridColumns}, minmax(0, 1fr))` }}>
                   {mega.grid.items.map((g, gi) => (
-                    <div key={gi} className="cursor-pointer group">
+                    <div
+                      key={gi}
+                      className="cursor-pointer group"
+                      onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "grid-item", gridIndex: gi }); } }}
+                      onContextMenu={ctx(mega.id, { kind: "grid-item", gridIndex: gi })}
+                      style={{ ...subRing(isSub(mega.id, { kind: "grid-item", gridIndex: gi })), ...searchRing(matchesSearch(g.title)) }}
+                    >
                       <div className="flex items-center gap-2 mb-1">
                         <span className="w-7 h-7 rounded-md flex items-center justify-center text-sm shrink-0" style={{ background: hoverBg }} aria-hidden="true">{g.icon || "🔹"}</span>
                         <span className="text-sm font-semibold transition-colors" style={{ color: linkColor }}>{g.title}</span>
@@ -384,7 +437,12 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               </div>
             )}
             {mega.featured && (
-              <div className="shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden" style={{ width: 280, background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}>
+              <div
+                className="shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden"
+                onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "featured" }); } }}
+                onContextMenu={ctx(mega.id, { kind: "featured" })}
+                style={{ width: 280, background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)", ...(editMode ? { cursor: "pointer" } : {}), ...subRing(isSub(mega.id, { kind: "featured" })) }}
+              >
                 {mega.featured.badge && <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">{mega.featured.badge}</span>}
                 {mega.featured.image && <div className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${mega.featured.image})` }} />}
                 <div className="text-lg font-bold leading-snug mb-1">{mega.featured.title}</div>

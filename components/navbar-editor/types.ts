@@ -1,3 +1,5 @@
+import type * as React from "react";
+
 export type NavigationType = 'link' | 'dropdown' | 'mega';
 
 export interface BaseNavItem {
@@ -72,6 +74,13 @@ export interface MegaNavItem extends BaseNavItem {
 }
 
 export type NavItem = SimpleNavItem | DropdownNavItem | MegaNavItem;
+
+export type SubSelection =
+  | { kind: "column"; columnIndex: number }
+  | { kind: "link"; columnIndex: number; linkIndex: number }
+  | { kind: "child"; childId: string }
+  | { kind: "grid-item"; gridIndex: number }
+  | { kind: "featured" };
 
 export type ExportedDropdownChild = Omit<DropdownChild, "id">;
 
@@ -165,17 +174,25 @@ export interface NavbarPreviewProps {
   setActiveMenu: (id: string | null) => void;
   appearance: AppearanceSettings;
   selectedId?: string | null;
-  onSelectItem?: (id: string) => void;
+  selectedSub?: SubSelection | null;
+  onSelectItem?: (id: string, sub?: SubSelection | null) => void;
   onAddItemAt?: (index: number) => void;
   interactionMode: "edit" | "preview";
   device?: "desktop" | "tablet" | "mobile";
   tokens?: import("@/lib/design-tokens").DesignTokens;
   mappings?: import("@/lib/design-tokens").SemanticMappings;
+  onContextMenuItem?: (e: React.MouseEvent, id: string, sub: SubSelection | null) => void;
+  searchQuery?: string;
 }
 
 export interface StructureNodeProps {
   item: NavItem;
   depth?: number;
+  selectedId?: string | null;
+  selectedSub?: SubSelection | null;
+  onSelect?: (id: string, sub?: SubSelection | null) => void;
+  onContextMenuItem?: (e: React.MouseEvent, id: string, sub: SubSelection | null) => void;
+  searchQuery?: string;
 }
 
 export interface InlineFieldProps {
@@ -189,20 +206,28 @@ export interface DropdownEditorProps {
   item: DropdownNavItem;
   onUpdate: (item: DropdownNavItem) => void;
   onBack?: () => void;
+  selectedSub?: SubSelection | null;
+  onSelectSub?: (sub: SubSelection | null) => void;
 }
 
 export interface MegaMenuEditorProps {
   item: MegaNavItem;
   onUpdate: (item: MegaNavItem) => void;
   onBack?: () => void;
+  selectedSub?: SubSelection | null;
+  onSelectSub?: (sub: SubSelection | null) => void;
 }
 
 export interface InspectorPanelProps {
   item: NavItem;
+  sub: SubSelection | null;
+  crumbs: import("./store").Breadcrumb[];
   onUpdate: (item: NavItem) => void;
   onChangeType: (id: string, newType: string) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  onSelect: (id: string | null, sub?: SubSelection | null) => void;
+  onToggleCollapse?: () => void;
 }
 
 export interface EditPanelProps {
@@ -212,6 +237,8 @@ export interface EditPanelProps {
   onAddItem: (label: string) => void;
   onRemoveItem: (id: string) => void;
   onReorderItems: (dragId: string, targetId: string, position: "above" | "below") => void;
+  onContextMenuItem?: (e: React.MouseEvent, id: string, sub: SubSelection | null) => void;
+  searchQuery?: string;
 }
 
 export interface CodePreviewSheetProps {

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { TEMPLATES } from "./templates";
 
 export function TemplateThumb({ id }: { id: string }) {
@@ -98,7 +99,7 @@ export function TemplatesPanel({ selectedTemplate, onSelect }: { selectedTemplat
                 alignItems: "center",
                 justifyContent: "center",
               }}>
-                ✓
+                <Check size={11} />
               </span>
             )}
           </button>

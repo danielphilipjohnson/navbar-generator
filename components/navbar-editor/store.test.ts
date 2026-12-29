@@ -8,11 +8,13 @@ import {
   historyActions,
   selectSelectedItem,
   selectVisibleItems,
+  selectBreadcrumbs,
+  subSelectionEquals,
   canUndo,
   canRedo,
   defaultAppearance,
 } from "./store";
-import type { NavItem, SimpleNavItem } from "./types";
+import type { NavItem, SimpleNavItem, MegaNavItem } from "./types";
 
 const link = (id: string, label = id): SimpleNavItem => ({ id, label, href: `/${id}`, type: "link" });
 
@@ -108,6 +110,135 @@ describe("selectors", () => {
     const mobile = { ...makeState(items), device: "mobile" as const };
     expect(selectVisibleItems(desktop)).toHaveLength(2);
     expect(selectVisibleItems(mobile)).toHaveLength(1);
+  });
+});
+
+describe("sub-selection", () => {
+  const megaItem = (): MegaNavItem => ({
+    id: "m1",
+    label: "Products",
+    href: "/products",
+    type: "mega",
+    columns: [
+      { heading: "By Product", links: [{ label: "Product A", href: "/a" }, { label: "Product B", href: "/b" }] },
+      { heading: "Resources", links: [{ label: "Docs", href: "/docs" }] },
+    ],
+  });
+
+  it("selects an item with a sub-selection", () => {
+    const s = makeState([megaItem()]);
+    const next = editorReducer(s, actions.selectItem("m1", { kind: "column", columnIndex: 1 }));
+    expect(next.selectedId).toBe("m1");
+    expect(next.selectedSub).toEqual({ kind: "column", columnIndex: 1 });
+  });
+
+  it("clears the sub-selection when selecting null", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "column", columnIndex: 0 } as const };
+    const next = editorReducer(s, actions.selectItem(null));
+    expect(next.selectedId).toBeNull();
+    expect(next.selectedSub).toBeNull();
+  });
+
+  it("clears the sub-selection when the selected item is deleted", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "column", columnIndex: 0 } as const };
+    const next = editorReducer(s, actions.deleteItem("m1"));
+    expect(next.selectedId).toBeNull();
+    expect(next.selectedSub).toBeNull();
+  });
+
+  it("clears the sub-selection when a new item is added", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "column", columnIndex: 0 } as const };
+    const next = editorReducer(s, actions.addItem(link("2", "New")));
+    expect(next.selectedId).toBe("2");
+    expect(next.selectedSub).toBeNull();
+  });
+
+  it("normalizes missing selectedSub on hydrate", () => {
+    const s = makeState();
+    const legacy = { ...s, selectedSub: undefined } as unknown as ReturnType<typeof createInitialState>;
+    const next = editorReducer(s, actions.hydrate(legacy));
+    expect(next.selectedSub).toBeNull();
+  });
+
+  it("does not track selection in undo history", () => {
+    let h = initHistory(makeState([megaItem()]));
+    h = historyReducer(h, actions.selectItem("m1", { kind: "column", columnIndex: 0 }));
+    expect(canUndo(h)).toBe(false);
+    expect(h.present.selectedSub).toEqual({ kind: "column", columnIndex: 0 });
+  });
+});
+
+describe("selectBreadcrumbs", () => {
+  const megaItem = (): MegaNavItem => ({
+    id: "m1",
+    label: "Products",
+    href: "/products",
+    type: "mega",
+    columns: [
+      { heading: "By Product", links: [{ label: "Product A", href: "/a" }] },
+      { heading: "Resources", links: [{ label: "Docs", href: "/docs" }] },
+    ],
+    grid: { items: [{ title: "Apps" }] },
+    featured: { title: "Highlight" },
+  });
+
+  it("returns empty when nothing is selected", () => {
+    expect(selectBreadcrumbs(makeState([megaItem()]))).toEqual([]);
+  });
+
+  it("returns just the item for a top-level selection", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1" };
+    const crumbs = selectBreadcrumbs(s);
+    expect(crumbs.map(c => c.label)).toEqual(["Products"]);
+    expect(crumbs[0].sub).toBeNull();
+  });
+
+  it("builds item > column crumbs", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "column", columnIndex: 1 } as const };
+    const crumbs = selectBreadcrumbs(s);
+    expect(crumbs.map(c => c.label)).toEqual(["Products", "Resources"]);
+    expect(crumbs[1].sub).toEqual({ kind: "column", columnIndex: 1 });
+  });
+
+  it("builds item > column > link crumbs", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "link", columnIndex: 0, linkIndex: 0 } as const };
+    const crumbs = selectBreadcrumbs(s);
+    expect(crumbs.map(c => c.label)).toEqual(["Products", "By Product", "Product A"]);
+    expect(crumbs[1].sub).toEqual({ kind: "column", columnIndex: 0 });
+    expect(crumbs[2].sub).toEqual({ kind: "link", columnIndex: 0, linkIndex: 0 });
+  });
+
+  it("builds crumbs for grid items and featured cards", () => {
+    const grid = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "grid-item", gridIndex: 0 } as const };
+    expect(selectBreadcrumbs(grid).map(c => c.label)).toEqual(["Products", "Apps"]);
+    const featured = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "featured" } as const };
+    expect(selectBreadcrumbs(featured).map(c => c.label)).toEqual(["Products", "Highlight"]);
+  });
+
+  it("builds crumbs for dropdown children", () => {
+    const dd: NavItem = { id: "d1", label: "Resources", href: "/r", type: "dropdown", children: [{ id: "c1", label: "Blog", href: "/blog" }] };
+    const s = { ...makeState([dd]), selectedId: "d1", selectedSub: { kind: "child", childId: "c1" } as const };
+    expect(selectBreadcrumbs(s).map(c => c.label)).toEqual(["Resources", "Blog"]);
+  });
+
+  it("returns empty for stale sub-selections", () => {
+    const s = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "column", columnIndex: 99 } as const };
+    expect(selectBreadcrumbs(s)).toEqual([]);
+    const staleLink = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "link", columnIndex: 0, linkIndex: 99 } as const };
+    expect(selectBreadcrumbs(staleLink)).toEqual([]);
+  });
+});
+
+describe("subSelectionEquals", () => {
+  it("compares sub-selections by value", () => {
+    expect(subSelectionEquals(null, null)).toBe(true);
+    expect(subSelectionEquals(null, { kind: "featured" })).toBe(false);
+    expect(subSelectionEquals({ kind: "column", columnIndex: 0 }, { kind: "column", columnIndex: 0 })).toBe(true);
+    expect(subSelectionEquals({ kind: "column", columnIndex: 0 }, { kind: "column", columnIndex: 1 })).toBe(false);
+    expect(subSelectionEquals({ kind: "link", columnIndex: 0, linkIndex: 1 }, { kind: "link", columnIndex: 0, linkIndex: 1 })).toBe(true);
+    expect(subSelectionEquals({ kind: "link", columnIndex: 0, linkIndex: 1 }, { kind: "column", columnIndex: 0 })).toBe(false);
+    expect(subSelectionEquals({ kind: "child", childId: "a" }, { kind: "child", childId: "b" })).toBe(false);
+    expect(subSelectionEquals({ kind: "featured" }, { kind: "featured" })).toBe(true);
   });
 });
 

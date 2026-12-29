@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { X, Link2, Check } from "lucide-react";
 import type { ProjectState } from "./store";
 import {
   listProjects, saveProject, deleteProject, duplicateProject,
@@ -116,7 +117,7 @@ export function ProjectsPanel({
                 <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                   <button onClick={e => { e.stopPropagation(); onLoadProject(p.state); }} style={{ flex: 1, fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #c7c2f5", background: "#fff", color: "#6366f1", cursor: "pointer" }}>Load</button>
                   <button onClick={e => { e.stopPropagation(); duplicateProject(p.id); refresh(); }} style={{ flex: 1, fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #e5e7eb", background: "#fff", color: "#374151", cursor: "pointer" }}>Duplicate</button>
-                  <button onClick={e => { e.stopPropagation(); deleteProject(p.id); refresh(); setSelectedId(null); }} style={{ fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #fecaca", background: "#fff", color: "#ef4444", cursor: "pointer" }}>✕</button>
+                  <button onClick={e => { e.stopPropagation(); deleteProject(p.id); refresh(); setSelectedId(null); }} aria-label={`Delete project ${p.name}`} style={{ fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #fecaca", background: "#fff", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center" }}><X size={12} /></button>
                 </div>
               )}
             </div>
@@ -125,13 +126,13 @@ export function ProjectsPanel({
             onClick={() => { const url = encodePreviewLink(currentState); setShareUrl(url); }}
             style={{ width: "100%", marginTop: 8, padding: "8px 12px", fontSize: 12, fontWeight: 600, borderRadius: 8, border: "1px dashed #c7c2f5", background: "#f5f3ff", color: "#6366f1", cursor: "pointer" }}
           >
-            🔗 Generate shareable preview link
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, justifyContent: "center" }}><Link2 size={13} /> Generate shareable preview link</span>
           </button>
           {shareUrl && (
             <div style={{ marginTop: 8, display: "flex", gap: 6 }}>
               <input value={shareUrl} readOnly style={{ ...inputStyle, flex: 1, fontSize: 11, fontFamily: "monospace" }} onFocus={e => e.target.select()} />
               <button onClick={() => { navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }} style={{ fontSize: 11, fontWeight: 600, padding: "0 10px", borderRadius: 6, border: "1px solid #c7c2f5", background: "#fff", color: "#6366f1", cursor: "pointer" }}>
-                {copied ? "✓" : "Copy"}
+                {copied ? <Check size={12} style={{ display: "block" }} /> : "Copy"}
               </button>
             </div>
           )}
@@ -171,7 +172,7 @@ export function ProjectsPanel({
               <div style={{ fontSize: 11, fontWeight: 700, color: "#6366f1" }}>{c.author} · {new Date(c.createdAt).toLocaleString()}</div>
               <div style={{ fontSize: 13, color: "#374151", marginTop: 2 }}>{c.text}</div>
               <button onClick={() => { toggleCommentResolved(c.id); refresh(); }} style={{ marginTop: 4, fontSize: 11, fontWeight: 600, border: "none", background: "none", color: c.resolved ? "#16a34a" : "#9ca3af", cursor: "pointer" }}>
-                {c.resolved ? "✓ Resolved" : "Mark resolved"}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{c.resolved && <Check size={11} />} {c.resolved ? "Resolved" : "Mark resolved"}</span>
               </button>
             </div>
           ))}
@@ -193,7 +194,7 @@ export function ProjectsPanel({
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: "#1a1a2e" }}>{t.name}</span>
                 <span style={{ fontSize: 11, color: "#9ca3af" }}>{t.items.length} items</span>
-                <button onClick={() => deleteSectionTemplate(t.id)} style={{ border: "none", background: "none", color: "#fca5a5", cursor: "pointer", fontSize: 12 }}>✕</button>
+                <button onClick={() => deleteSectionTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ border: "none", background: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
               </div>
               <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>{t.description}</div>
             </div>
@@ -232,7 +233,7 @@ export function ProjectsPanel({
           {snapshots.map(s => (
             <div key={s.id} style={{ padding: "8px 10px", border: "1px solid #bbf7d0", borderRadius: 8, marginBottom: 6, background: "#f0fdf4" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#16a34a" }}>✓ {s.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#16a34a", display: "flex", alignItems: "center", gap: 4 }}><Check size={13} /> {s.label}</span>
                 <span style={{ fontSize: 11, color: "#9ca3af", marginLeft: "auto" }}>{s.approvedBy} · {new Date(s.createdAt).toLocaleString()}</span>
               </div>
               <button onClick={() => onLoadProject(s.state)} style={{ marginTop: 6, fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 6, border: "1px solid #86efac", background: "#fff", color: "#16a34a", cursor: "pointer" }}>View snapshot</button>

@@ -1,3 +1,4 @@
+import { Link2 } from "lucide-react";
 import type { DesignTokens, TokenValue } from "@/lib/design-tokens";
 import { inputStyle } from "./settings-config";
 
@@ -49,7 +50,7 @@ export function TokenField({ label, value, tokens, onChange }: {
             >
               {Object.keys(tokens.colors).map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-            <span title="Linked to your imported design system" style={{ color: "#9ca3af", fontSize: 12 }}>🔗</span>
+            <span title="Linked to your imported design system" style={{ color: "#9ca3af", display: "flex" }}><Link2 size={12} /></span>
           </div>
           <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 5 }}>
             Linked to your imported design system.
