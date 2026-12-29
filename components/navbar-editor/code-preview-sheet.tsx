@@ -38,16 +38,16 @@ export function CodePreviewSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-xl md:max-w-3xl overflow-y-auto">
-        <SheetHeader className="mb-6">
+      <SheetContent className="w-full sm:max-w-xl md:max-w-3xl overflow-y-auto">
+        <SheetHeader className="mb-4">
           <SheetTitle className="text-2xl font-bold">Export Navigation</SheetTitle>
           <SheetDescription>
             Copy the configuration for your Next.js application or as raw JSON data.
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 px-4 sm:px-6">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex bg-muted p-1 rounded-md border">
               <button
                 onClick={() => setView("component")}
@@ -106,18 +106,18 @@ export function CodePreviewSheet({
                 {view === "component" ? "navbar-config.ts" : "navigation.json"}
               </span>
             </div>
-            <div className="p-6 pt-14 max-h-[60vh] overflow-auto">
-              <pre className="font-mono text-sm text-slate-300 leading-relaxed whitespace-pre-wrap break-all">
+            <div className="p-4 sm:p-6 pt-14 max-h-[60vh] overflow-auto">
+              <pre className="font-mono text-[13px] text-slate-300 leading-relaxed whitespace-pre">
                 {activeCode || "// No code generated yet..."}
               </pre>
             </div>
           </div>
-          
-          <div className="flex justify-end mt-4">
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="text-muted-foreground">
-              Close Preview
-            </Button>
-          </div>
+        </div>
+
+        <div className="px-4 sm:px-6 pb-5 pt-1">
+          <Button onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
+            Done
+          </Button>
         </div>
       </SheetContent>
     </Sheet>
