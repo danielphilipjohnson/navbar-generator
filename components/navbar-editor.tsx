@@ -8,8 +8,7 @@ import type {
   StructureNodeProps,
   EditPanelProps,
   ExportedNavItem,
-  AppearanceSettings,
-  UnitType
+  AppearanceSettings
 } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
@@ -541,6 +540,228 @@ function useMediaQuery(query: string) {
   );
 }
 
+const THEME_PRESETS = [
+  { name: "Modern SaaS", accent: "#6366f1", bg: "#ffffff" },
+  { name: "Minimal", accent: "#111827", bg: "#ffffff" },
+  { name: "Corporate", accent: "#1e40af", bg: "#f8fafc" },
+  { name: "E-commerce", accent: "#ea580c", bg: "#fff7ed" },
+  { name: "Editorial", accent: "#292524", bg: "#faf9f7" },
+];
+
+type SettingField = {
+  label: string;
+  type: "text" | "number" | "color" | "select" | "toggle";
+  value?: string;
+  options?: string[];
+  placeholder?: string;
+};
+
+const DESIGN_CATEGORIES: { id: string; label: string; icon: string; fields: SettingField[] }[] = [
+  {
+    id: "typography", label: "Typography", icon: "🔤",
+    fields: [
+      { label: "Font family", type: "select", value: "Inter", options: ["Inter", "Sora", "DM Sans", "System UI", "Georgia", "JetBrains Mono"] },
+      { label: "Font size", type: "number", value: "14" },
+      { label: "Font weight", type: "select", value: "500", options: ["400", "500", "600", "700", "800"] },
+      { label: "Line height", type: "number", value: "1.5" },
+    ],
+  },
+  {
+    id: "colours", label: "Colours", icon: "🎨",
+    fields: [
+      { label: "Background", type: "color", value: "#ffffff" },
+      { label: "Text", type: "color", value: "#1a1a2e" },
+      { label: "Hover background", type: "color", value: "#f5f3ff" },
+      { label: "Active background", type: "color", value: "#eef2ff" },
+      { label: "Border", type: "color", value: "#e5e7eb" },
+    ],
+  },
+  {
+    id: "dimensions", label: "Dimensions", icon: "📏",
+    fields: [
+      { label: "Navbar height", type: "number", value: "64" },
+      { label: "Menu width", type: "number", value: "280" },
+      { label: "Padding", type: "number", value: "16" },
+    ],
+  },
+  {
+    id: "positioning", label: "Positioning", icon: "↔️",
+    fields: [
+      { label: "Menu alignment", type: "select", value: "Aligned to item", options: ["Left", "Centred", "Full-width", "Aligned to item"] },
+    ],
+  },
+  {
+    id: "borders", label: "Borders", icon: "⬜",
+    fields: [
+      { label: "Radius", type: "number", value: "12" },
+      { label: "Width", type: "number", value: "1" },
+      { label: "Colour", type: "color", value: "#e5e7eb" },
+    ],
+  },
+  {
+    id: "shadows", label: "Shadows", icon: "🌑",
+    fields: [
+      { label: "Menu shadow", type: "toggle", value: "On" },
+      { label: "Intensity", type: "select", value: "Medium", options: ["None", "Light", "Medium", "Strong"] },
+      { label: "Blur", type: "number", value: "30" },
+    ],
+  },
+  {
+    id: "animation", label: "Animation", icon: "✨",
+    fields: [
+      { label: "Effect", type: "select", value: "Fade", options: ["Fade", "Slide", "Scale", "None"] },
+      { label: "Duration (ms)", type: "number", value: "150" },
+    ],
+  },
+  {
+    id: "behaviour", label: "Behaviour", icon: "🖱️",
+    fields: [
+      { label: "Open on", type: "select", value: "Click", options: ["Hover", "Click"] },
+      { label: "Open delay (ms)", type: "number", value: "0" },
+      { label: "Close behaviour", type: "select", value: "On mouse leave", options: ["On mouse leave", "On outside click", "On item click"] },
+    ],
+  },
+];
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "7px 10px",
+  border: "1px solid #e5e7eb",
+  borderRadius: 7,
+  fontSize: 13,
+  color: "#374151",
+  outline: "none",
+  boxSizing: "border-box",
+  background: "#fff",
+};
+
+function DesignSettingsPanel() {
+  const [category, setCategory] = useState("themes");
+  const [preset, setPreset] = useState("Modern SaaS");
+  const active = DESIGN_CATEGORIES.find(c => c.id === category);
+
+  return (
+    <div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
+        Design Settings
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 14 }}>
+        {[{ id: "themes", label: "Theme Presets", icon: "🖌️" }, ...DESIGN_CATEGORIES].map(c => (
+          <button
+            key={c.id}
+            onClick={() => setCategory(c.id)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "7px 10px",
+              borderRadius: 7,
+              cursor: "pointer",
+              border: "1px solid",
+              borderColor: category === c.id ? "#c7c2f5" : "transparent",
+              background: category === c.id ? "#f5f3ff" : "transparent",
+              color: category === c.id ? "#6366f1" : "#374151",
+              fontSize: 13,
+              fontWeight: 600,
+              textAlign: "left",
+            }}
+          >
+            <span>{c.icon}</span> {c.label}
+          </button>
+        ))}
+      </div>
+
+      {category === "themes" ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {THEME_PRESETS.map(p => (
+            <button
+              key={p.name}
+              onClick={() => setPreset(p.name)}
+              style={{
+                textAlign: "left",
+                cursor: "pointer",
+                border: "2px solid",
+                borderColor: preset === p.name ? p.accent : "#e5e7eb",
+                borderRadius: 10,
+                padding: 8,
+                background: "#fff",
+              }}
+            >
+              <div style={{
+                height: 30,
+                borderRadius: 6,
+                background: p.bg,
+                border: "1px solid #e5e7eb",
+                display: "flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "0 7px",
+                marginBottom: 6,
+              }}>
+                <div style={{ width: 22, height: 7, borderRadius: 4, background: p.accent }} />
+                <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+                <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+              </div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
+            </button>
+          ))}
+        </div>
+      ) : active ? (
+        active.fields.map(field => (
+          <div key={field.label} style={{ marginBottom: 14 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+              {field.label}
+            </label>
+            {field.type === "color" ? (
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="color"
+                  defaultValue={field.value}
+                  style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
+                />
+                <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{field.value}</span>
+              </div>
+            ) : field.type === "select" ? (
+              <select defaultValue={field.value} style={inputStyle}>
+                {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : field.type === "toggle" ? (
+              <button style={{
+                ...inputStyle,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                cursor: "pointer",
+                fontWeight: 600,
+                color: "#6366f1",
+              }}>
+                {field.value}
+                <span style={{
+                  width: 32, height: 18, borderRadius: 10, background: "#6366f1",
+                  position: "relative", display: "inline-block",
+                }}>
+                  <span style={{
+                    position: "absolute", top: 2, right: 2, width: 14, height: 14,
+                    borderRadius: "50%", background: "#fff",
+                  }} />
+                </span>
+              </button>
+            ) : (
+              <input
+                type={field.type === "number" ? "number" : "text"}
+                defaultValue={field.value}
+                placeholder={field.placeholder}
+                style={inputStyle}
+              />
+            )}
+          </div>
+        ))
+      ) : null}
+    </div>
+  );
+}
+
 export default function NavbarEditor() {
   const [selectedTemplate, setSelectedTemplate] = useState<string>("mega");
   const [view, setView] = useState("preview");
@@ -548,7 +769,7 @@ export default function NavbarEditor() {
   const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
-  const [appearance, setAppearance] = useState<AppearanceSettings>({
+  const [appearance] = useState<AppearanceSettings>({
     logo: "acme.",
     brandColor: "#6366f1",
     fontSize: 14,
@@ -556,13 +777,6 @@ export default function NavbarEditor() {
     unit: "px",
   });
 
-  const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
-    setAppearance(prev => ({ ...prev, [key]: value }));
-
-  const parseNumber = (raw: string, fallback: number) => {
-    const n = parseFloat(raw);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
-  };
   const isMobile = useMediaQuery("(max-width: 860px)");
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const resizingSidebar = useRef(false);
@@ -719,77 +933,7 @@ export default function NavbarEditor() {
                 <EditPanel items={items} setItems={setItems} template={selectedTemplate} />
               </>
             ) : (
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
-                  Appearance
-                </div>
-                {[
-                  { label: "Logo", value: appearance.logo, onChange: (v: string) => setAppearanceField("logo", v) },
-                  { label: "Font Size", value: String(appearance.fontSize), onChange: (v: string) => setAppearanceField("fontSize", parseNumber(v, appearance.fontSize)) },
-                  { label: "Height", value: String(appearance.height), onChange: (v: string) => setAppearanceField("height", parseNumber(v, appearance.height)) },
-                ].map(field => (
-                  <div key={field.label} style={{ marginBottom: 14 }}>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-                      {field.label}
-                    </label>
-                    <input
-                      value={field.value}
-                      onChange={e => field.onChange(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "7px 10px",
-                        border: "1px solid #e5e7eb",
-                        borderRadius: 7,
-                        fontSize: 13,
-                        color: "#374151",
-                        outline: "none",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                  </div>
-                ))}
-
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-                    Brand Color
-                  </label>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <input
-                      type="color"
-                      value={appearance.brandColor}
-                      onChange={e => setAppearanceField("brandColor", e.target.value)}
-                      style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
-                    />
-                    <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{appearance.brandColor}</span>
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-                    Unit
-                  </label>
-                  <select
-                    value={appearance.unit}
-                    onChange={e => setAppearanceField("unit", e.target.value as UnitType)}
-                    style={{
-                      width: "100%",
-                      padding: "7px 10px",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: 7,
-                      fontSize: 13,
-                      color: "#374151",
-                      outline: "none",
-                      boxSizing: "border-box",
-                      background: "#fff",
-                    }}
-                  >
-                    <option value="px">px — pixels</option>
-                    <option value="rem">rem — root em</option>
-                    <option value="em">em — relative to parent</option>
-                    <option value="%">% — percent</option>
-                  </select>
-                </div>
-              </div>
+              <DesignSettingsPanel />
             )}
           </div>
         </div>
