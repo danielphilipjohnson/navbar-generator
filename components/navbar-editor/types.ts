@@ -98,6 +98,7 @@ export interface AppearanceSettings {
   fontSize: number;
   height: number;
   unit: UnitType;
+  padding: number;
 }
 
 // Component Prop Interfaces
