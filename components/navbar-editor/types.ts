@@ -119,6 +119,8 @@ export interface NavbarPreviewProps {
   onAddItemAt?: (index: number) => void;
   interactionMode: "edit" | "preview";
   device?: "desktop" | "tablet" | "mobile";
+  tokens?: import("@/lib/design-tokens").DesignTokens;
+  mappings?: import("@/lib/design-tokens").SemanticMappings;
 }
 
 export interface StructureNodeProps {

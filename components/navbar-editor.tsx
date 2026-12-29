@@ -13,6 +13,17 @@ import type {
   NavbarLayout
 } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
+import {
+  EXAMPLE_TOKENS,
+  DEFAULT_MAPPINGS,
+  tokenClass,
+  resolveTokenValue,
+  SEMANTIC_SLOTS,
+  type DesignTokens,
+  type SemanticMappings,
+  type SemanticSlot,
+  type TokenValue,
+} from "@/lib/design-tokens";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
@@ -123,9 +134,17 @@ const pxToTailwind = (px: number, axis: "p" | "px" | "py" | "m" = "p") => {
   return match !== undefined ? `${axis}-${match}` : `${axis}-[${px}px]`;
 };
 
-const generateNavCode = (items: NavItem[], appearance: AppearanceSettings) => {
+const generateNavCode = (items: NavItem[], appearance: AppearanceSettings, mappings: SemanticMappings) => {
   const cleanItems = stripIds(items);
   const itemsJson = JSON.stringify(cleanItems, null, 2);
+  const semanticClasses = [
+    tokenClass("bg", mappings.navbarBackground),
+    tokenClass("text", mappings.linkColor),
+    tokenClass("hover", mappings.linkHover),
+    tokenClass("bg", mappings.ctaBackground),
+    tokenClass("text", mappings.ctaText),
+    tokenClass("bg", mappings.menuSurface),
+  ].filter(Boolean).join(" ");
   const navClass = [
     pxToTailwind(appearance.padding, "px"),
     appearance.paddingY ? pxToTailwind(appearance.paddingY, "py") : null,
@@ -138,6 +157,10 @@ const generateNavCode = (items: NavItem[], appearance: AppearanceSettings) => {
  */
 
 export const navContainerClass = "${navClass}";
+
+// Semantic classes reference the imported design tokens by name, so the
+// exported navbar adapts automatically when the design system changes.
+export const navSemanticClasses = "${semanticClasses}";
 
 export const navItems = ${itemsJson};
 
@@ -765,9 +788,85 @@ function SpacingBox({ appearance, onAppearanceField }: {
   );
 }
 
-function DesignSettingsPanel({ appearance, onAppearanceField }: {
+function TokenField({ label, value, tokens, onChange }: {
+  label: string;
+  value: TokenValue;
+  tokens: DesignTokens;
+  onChange: (v: TokenValue) => void;
+}) {
+  const mode = value.kind === "custom" ? "custom" : "token";
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+        {label}
+      </label>
+      <div style={{ display: "inline-flex", background: "#f4f4f8", borderRadius: 7, padding: 2, marginBottom: 8 }}>
+        {(["token", "custom"] as const).map(m => (
+          <button
+            key={m}
+            onClick={() => onChange(m === "token" ? { kind: "token", token: Object.keys(tokens.colors)[0] ?? "" } : { kind: "custom", value: "#6366f1" })}
+            style={{
+              border: "none",
+              borderRadius: 5,
+              padding: "4px 10px",
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: "pointer",
+              background: mode === m ? "#fff" : "transparent",
+              color: mode === m ? "#1a1a2e" : "#9ca3af",
+              boxShadow: mode === m ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+            }}
+          >
+            {m === "token" ? "Design token" : "Custom value"}
+          </button>
+        ))}
+      </div>
+      {mode === "token" ? (
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{
+              width: 22, height: 22, borderRadius: 6, flexShrink: 0,
+              background: value.kind === "token" ? tokens.colors[value.token] ?? "#e5e7eb" : "#e5e7eb",
+              border: "1px solid #e5e7eb",
+            }} />
+            <select
+              value={value.kind === "token" ? value.token : ""}
+              onChange={e => onChange({ kind: "token", token: e.target.value })}
+              style={inputStyle}
+            >
+              {Object.keys(tokens.colors).map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <span title="Linked to your imported design system" style={{ color: "#9ca3af", fontSize: 12 }}>🔗</span>
+          </div>
+          <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 5 }}>
+            Linked to your imported design system.
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            type="color"
+            value={value.kind === "custom" ? value.value : "#6366f1"}
+            onChange={e => onChange({ kind: "custom", value: e.target.value })}
+            style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
+          />
+          <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>
+            {value.kind === "custom" ? value.value : ""}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DesignSettingsPanel({ appearance, onAppearanceField, tokens, mappings, onMappingChange, colorSettings, onColorSettingChange }: {
   appearance: AppearanceSettings;
   onAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
+  tokens: DesignTokens;
+  mappings: SemanticMappings;
+  onMappingChange: (slot: SemanticSlot, value: TokenValue) => void;
+  colorSettings: Record<string, TokenValue>;
+  onColorSettingChange: (label: string, value: TokenValue) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [preset, setPreset] = useState("Modern SaaS");
@@ -938,6 +1037,77 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
           background: "#fff",
         }}
       />
+
+      {/* Map design tokens */}
+      <div style={{ marginTop: 20, borderTop: "1px solid #f3f4f6", paddingTop: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e" }}>Map design tokens</span>
+          <span style={{ fontSize: 10, fontWeight: 700, color: "#16a34a", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "2px 8px", borderRadius: 20 }}>
+            Example import
+          </span>
+        </div>
+
+        <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 6 }}>Imported colour palette</div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          {Object.entries(tokens.colors).map(([name, hex]) => (
+            <div key={name} style={{ width: 56 }}>
+              <div style={{ height: 34, borderRadius: 8, background: hex, border: "1px solid #e5e7eb" }} />
+              <div style={{ fontSize: 10, fontWeight: 600, color: "#374151", marginTop: 4 }}>{name}</div>
+              <div style={{ fontSize: 9, color: "#9ca3af", fontFamily: "monospace" }}>{hex}</div>
+            </div>
+          ))}
+        </div>
+
+        {SEMANTIC_SLOTS.map(({ slot, label }) => {
+          const mv = mappings[slot];
+          return (
+            <div key={slot} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <span style={{
+                width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                background: resolveTokenValue(mv, tokens) ?? "#e5e7eb",
+                border: "1px solid #e5e7eb",
+              }} />
+              <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "#374151" }}>{label}</span>
+              <select
+                value={mv.kind === "token" ? mv.token : ""}
+                onChange={e => onMappingChange(slot, e.target.value ? { kind: "token", token: e.target.value } : { kind: "inherit" })}
+                style={{ ...inputStyle, width: 140 }}
+              >
+                <option value="">Inherit theme</option>
+                {Object.keys(tokens.colors).map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          );
+        })}
+
+        <div style={{ fontSize: 11, color: "#9ca3af", margin: "12px 0 6px" }}>Live preview</div>
+        <div style={{
+          borderRadius: 10,
+          padding: "10px 14px",
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          background: resolveTokenValue(mappings.navbarBackground, tokens) ?? "#fff",
+          border: "1px solid #e5e7eb",
+        }}>
+          <span style={{ fontWeight: 800, fontSize: 13, color: resolveTokenValue(mappings.linkColor, tokens) ?? "#1a1a2e" }}>
+            acme<span style={{ color: resolveTokenValue(mappings.ctaBackground, tokens) ?? "#6366f1" }}>.</span>
+          </span>
+          <span style={{ fontSize: 12, color: resolveTokenValue(mappings.linkColor, tokens) ?? "#374151" }}>Home</span>
+          <span style={{ fontSize: 12, color: resolveTokenValue(mappings.linkHover, tokens) ?? "#6366f1" }}>Products</span>
+          <span style={{
+            marginLeft: "auto",
+            fontSize: 12,
+            fontWeight: 600,
+            color: resolveTokenValue(mappings.ctaText, tokens) ?? "#fff",
+            background: resolveTokenValue(mappings.ctaBackground, tokens) ?? "#6366f1",
+            borderRadius: 8,
+            padding: "5px 12px",
+          }}>
+            Contact
+          </span>
+        </div>
+      </div>
     </div>
   ) : active ? (
     <>
@@ -947,7 +1117,19 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
           <SpacingBox appearance={appearance} onAppearanceField={onAppearanceField} />
         </>
       )}
-      {active.fields.map(renderField)}
+      {active.fields.map(field =>
+        field.type === "color" && openId === "colours" ? (
+          <TokenField
+            key={field.label}
+            label={field.label}
+            value={colorSettings[field.label] ?? { kind: "inherit" }}
+            tokens={tokens}
+            onChange={v => onColorSettingChange(field.label, v)}
+          />
+        ) : (
+          renderField(field)
+        )
+      )}
     </>
   ) : (
     <div style={{ fontSize: 13, color: "#9ca3af" }}>Coming soon.</div>
@@ -1395,6 +1577,9 @@ export default function NavbarEditor() {
     margin: 0,
     layout: "logo-left-links-right",
   });
+  const [tokens] = useState<DesignTokens>(EXAMPLE_TOKENS);
+  const [mappings, setMappings] = useState<SemanticMappings>(DEFAULT_MAPPINGS);
+  const [colorSettings, setColorSettings] = useState<Record<string, TokenValue>>({});
 
   const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
     setAppearance(prev => ({ ...prev, [key]: value }));
@@ -1609,7 +1794,15 @@ export default function NavbarEditor() {
             ) : sidePanel === "templates" ? (
               <TemplatesPanel selectedTemplate={selectedTemplate} onSelect={loadTemplate} />
             ) : (
-              <DesignSettingsPanel appearance={appearance} onAppearanceField={setAppearanceField} />
+              <DesignSettingsPanel
+                appearance={appearance}
+                onAppearanceField={setAppearanceField}
+                tokens={tokens}
+                mappings={mappings}
+                onMappingChange={(slot, value) => setMappings(prev => ({ ...prev, [slot]: value }))}
+                colorSettings={colorSettings}
+                onColorSettingChange={(label, value) => setColorSettings(prev => ({ ...prev, [label]: value }))}
+              />
             )}
           </div>
         </div>
@@ -1732,7 +1925,7 @@ export default function NavbarEditor() {
                   margin: device === "desktop" ? "0" : "0 auto",
                   ...(device !== "desktop" ? { border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden" } : {}),
                 }}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} onAddItemAt={addItemAt} interactionMode={interactionMode} device={device} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} onAddItemAt={addItemAt} interactionMode={interactionMode} device={device} tokens={tokens} mappings={mappings} />
                 </div>
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
@@ -1834,7 +2027,7 @@ export default function NavbarEditor() {
       <CodePreviewSheet
         open={showCodeSheet}
         onOpenChange={setShowCodeSheet}
-        code={generateNavCode(items, appearance)}
+        code={generateNavCode(items, appearance, mappings)}
         items={stripIds(items)}
       />
     </div>
