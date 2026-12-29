@@ -42,6 +42,7 @@ export const defaultAppearance: AppearanceSettings = {
   padding: 32,
   paddingY: 0,
   margin: 0,
+  layout: "logo-left-links-right",
   menuAlignment: "Aligned to item",
   borderRadius: 12,
   borderWidth: 1,

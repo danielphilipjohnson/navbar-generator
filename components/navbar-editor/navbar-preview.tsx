@@ -1,8 +1,12 @@
 import type * as React from "react";
 import { useRef, useState } from "react";
-import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
+import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
+import { resolveTokenValue } from "@/lib/design-tokens";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop" }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings }: NavbarPreviewProps) {
+  const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || appearance.bgColor;
+  const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
+  const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || appearance.textColor;
   const visibleItems = items.filter(it => {
     if (device === "mobile") return it.visibleOnMobile !== false;
     if (device === "tablet") return it.visibleOnTablet !== false;
@@ -10,7 +14,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   });
   const {
     logo, brandColor, fontFamily, fontSize, fontWeight, lineHeight,
-    bgColor, textColor, hoverBg, activeBg, borderColor,
+    textColor, hoverBg, activeBg, borderColor,
     height, menuWidth, unit, borderRadius, borderWidth,
     menuShadow, shadowIntensity, shadowBlur, animationEffect, animationDuration,
   } = appearance;
@@ -46,20 +50,24 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
       <nav
         className="flex items-center justify-between relative z-10"
         style={{
+          background: navBg,
           height: navHeight,
           padding: `${appearance.paddingY}px ${appearance.padding}px`,
           margin: appearance.margin ? `${appearance.margin}px` : 0,
-          background: bgColor,
           borderBottom: `${borderWidth}px solid ${borderColor}`,
           fontFamily,
         }}
       >
-        <div className="font-extrabold text-xl tracking-tighter shrink-0" style={{ color: textColor }}>
-          {logoBase}
-          {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
-        </div>
-        <div className="flex items-center gap-4 overflow-x-auto">
-          {visibleItems.map((item) => (
+        {(() => {
+          const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
+          const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
+          const logoEl = (
+            <div className="font-extrabold text-xl tracking-tighter shrink-0" style={{ color: textColor }}>
+              {logoBase}
+              {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
+            </div>
+          );
+          const renderItem = (item: NavItem) => (
             <div key={item.id} className="contents">
             {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
               <button
@@ -83,7 +91,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 <button
                   onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: brandColor, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  style={{ backgroundColor: ctaBg, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                 </button>
@@ -101,7 +109,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                     borderRadius: `${borderRadius}px`,
                     padding: "8px 14px",
                     background: activeMenu === item.id ? activeBg : "transparent",
-                    color: textColor,
+                    color: linkColor,
                     ...(selectedId === item.id ? { boxShadow: `0 0 0 2px ${brandColor}` } : {}),
                   }}
                   onMouseEnter={e => { if (activeMenu !== item.id) e.currentTarget.style.background = hoverBg; }}
@@ -116,8 +124,29 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
 
             </div>
             </div>
-          ))}
-        </div>
+          );
+          const linksRow = (list: NavItem[], style: React.CSSProperties = {}) => (
+            <div className="flex items-center gap-4 overflow-x-auto" style={style}>{list.map(renderItem)}</div>
+          );
+          const ctas = <>{ctaItems.map(renderItem)}</>;
+          switch (appearance.layout) {
+            case "logo-left-links-centre":
+              return <>{logoEl}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{linksRow(linkItems)}</div>{ctas}</>;
+            case "logo-left-links-left":
+              return <>{logoEl}{linksRow(linkItems)}<div style={{ flex: 1 }} />{ctas}</>;
+            case "logo-centre-split": {
+              const half = Math.ceil(linkItems.length / 2);
+              return <>
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{linksRow(linkItems.slice(0, half))}</div>
+                {logoEl}
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{linksRow(linkItems.slice(half))}</div>
+                {ctas}
+              </>;
+            }
+            default:
+              return <>{logoEl}<div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div></>;
+          }
+        })()}
       </nav>
 
       {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
@@ -131,7 +160,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               top: "calc(100% + 8px)",
               left: dropdownLeft,
               minWidth: menuWidth,
-              background: bgColor,
+              background: navBg,
               border: `${borderWidth}px solid ${borderColor}`,
               borderRadius,
               boxShadow: menuShadowStyle,
@@ -142,7 +171,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               <div
                 key={child.id}
                 className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors"
-                style={{ color: textColor, borderBottom: `${borderWidth}px solid ${borderColor}` }}
+                style={{ color: linkColor, borderBottom: `${borderWidth}px solid ${borderColor}` }}
                 onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }}
                 onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
               >
@@ -161,7 +190,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
           <div
             className="absolute left-0 right-0 top-full z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto"
             style={{
-              background: bgColor,
+              background: navBg,
               borderBottom: `${borderWidth}px solid ${borderColor}`,
               boxShadow: menuShadowStyle,
               animation: animStyle,
@@ -198,21 +227,21 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                   </div>
                 ) : (
                 <>
-                <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: textColor, opacity: 0.5 }}>
+                <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: linkColor, opacity: 0.5 }}>
                   {col.icon && <span>{col.icon}</span>}
                   {col.heading}
                 </div>
                 {col.desc && (
-                  <div className="text-xs mb-3 leading-snug" style={{ color: textColor, opacity: 0.6 }}>{col.desc}</div>
+                  <div className="text-xs mb-3 leading-snug" style={{ color: linkColor, opacity: 0.6 }}>{col.desc}</div>
                 )}
                 {col.links.map((link, li) => (
                   <div key={li} className="mb-2.5 cursor-pointer group">
-                    <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: textColor }}>
+                    <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: linkColor }}>
                       {link.icon && <span>{link.icon}</span>}
                       {link.label}
                     </div>
                     {link.desc && (
-                      <div className="text-xs mt-0.5 transition-colors" style={{ color: textColor, opacity: 0.6 }}>
+                      <div className="text-xs mt-0.5 transition-colors" style={{ color: linkColor, opacity: 0.6 }}>
                         {link.desc}
                       </div>
                     )}
