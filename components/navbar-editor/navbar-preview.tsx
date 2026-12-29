@@ -1,28 +1,42 @@
 import type * as React from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: NavbarPreviewProps) {
+  const { logo, brandColor, fontSize, height, unit } = appearance;
+  const sized = `${fontSize}${unit}`;
+  const navHeight = `${height}${unit}`;
+  const logoDot = logo.endsWith(".") ? "." : "";
+  const logoBase = logoDot ? logo.slice(0, -1) : logo;
+
   return (
     <div className="relative font-sans">
-      <nav className="bg-white border-b border-gray-200 px-4 sm:px-8 flex items-center justify-between h-16 relative z-10">
+      <nav
+        className="bg-white border-b border-gray-200 px-4 sm:px-8 flex items-center justify-between relative z-10"
+        style={{ height: navHeight }}
+      >
         <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
-          acme<span className="text-indigo-500">.</span>
+          {logoBase}
+          {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
         </div>
         <div className="flex items-center gap-4 overflow-x-auto">
           {items.map((item) => (
             <div key={item.id} className="relative">
               {item.isCta ? (
-                <button className="bg-indigo-500 text-white border-none rounded-lg px-[18px] py-2 font-semibold text-sm cursor-pointer ml-2 hover:bg-indigo-600 transition-colors">
+                <button
+                  className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: brandColor, fontSize: sized }}
+                >
                   {item.label}
                 </button>
               ) : (
                 <button
                   onClick={() => setActiveMenu(activeMenu === item.id ? null : item.id)}
-                  className={`border-none rounded-md px-[14px] py-2 font-medium text-sm cursor-pointer flex items-center gap-1 transition-colors ${
-                    activeMenu === item.id 
-                      ? "bg-indigo-50 text-gray-900" 
+                  className={`border-none rounded-md px-[14px] py-2 font-medium cursor-pointer flex items-center gap-1 transition-colors ${
+                    activeMenu === item.id
+                      ? "bg-indigo-50 text-gray-900"
                       : "bg-transparent text-gray-900 hover:bg-gray-50"
                   }`}
+                  style={{ fontSize: sized }}
                 >
                   {item.label}
                   {(item.type === "dropdown" || item.type === "mega") && (
@@ -47,7 +61,10 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu }: NavbarPrevie
 
               {/* Mega Menu */}
               {activeMenu === item.id && item.type === "mega" && (
-                <div className="fixed top-[65px] left-0 right-0 bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
+                <div
+                  className="fixed left-0 right-0 bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto"
+                  style={{ top: `calc(${navHeight} + 1px)` }}
+                >
                   {(item as MegaNavItem).columns?.map((col, ci) => (
                     <div key={ci}>
                       <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">

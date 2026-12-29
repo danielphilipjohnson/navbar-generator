@@ -59,11 +59,22 @@ export interface Templates {
   [key: string]: Template;
 }
 
+export type UnitType = "px" | "rem" | "em" | "%";
+
+export interface AppearanceSettings {
+  logo: string;
+  brandColor: string;
+  fontSize: number;
+  height: number;
+  unit: UnitType;
+}
+
 // Component Prop Interfaces
 export interface NavbarPreviewProps {
   items: NavItem[];
   activeMenu: string | null;
   setActiveMenu: (id: string | null) => void;
+  appearance: AppearanceSettings;
 }
 
 export interface StructureNodeProps {
