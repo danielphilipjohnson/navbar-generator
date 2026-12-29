@@ -14,7 +14,7 @@ import { useMediaQuery } from "./navbar-editor/use-media-query";
 import { DesignSettingsPanel } from "./navbar-editor/design-settings-panel";
 import { InspectorPanel } from "./navbar-editor/inspector-panel";
 import { TemplatesPanel } from "./navbar-editor/templates-panel";
-import { EXAMPLE_TOKENS, DEFAULT_MAPPINGS, type DesignTokens, type SemanticMappings, type TokenValue } from "@/lib/design-tokens";
+import type { TokenValue } from "@/lib/design-tokens";
 
 export default function NavbarEditor() {
   const [history, dispatch] = useReducer(historyReducer, undefined, () => {
@@ -80,8 +80,7 @@ export default function NavbarEditor() {
   const changeItemType = (id: string, newType: string) => {
     dispatch(actions.changeItemType(id, newType));
   };
-  const [tokens] = useState<DesignTokens>(EXAMPLE_TOKENS);
-  const [mappings, setMappings] = useState<SemanticMappings>(DEFAULT_MAPPINGS);
+  const { tokens, mappings } = state;
   const [colorSettings, setColorSettings] = useState<Record<string, TokenValue>>({});
 
   const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
@@ -407,7 +406,7 @@ export default function NavbarEditor() {
                 onApplyTheme={(theme) => dispatch(actions.setAppearance({ ...appearance, ...theme }))}
                 tokens={tokens}
                 mappings={mappings}
-                onMappingChange={(slot, value) => setMappings(prev => ({ ...prev, [slot]: value }))}
+                onMappingChange={(slot, value) => dispatch(actions.setMapping(slot, value))}
                 colorSettings={colorSettings}
                 onColorSettingChange={(label, value) => setColorSettings(prev => ({ ...prev, [label]: value }))}
               />

@@ -81,6 +81,8 @@ export function validateProjectState(state: unknown): ValidationResult {
   if (!panels.includes(s.sidePanel as string)) errors.push("sidePanel must be edit|settings|templates");
   const devices = ["desktop", "tablet", "mobile"];
   if (!devices.includes(s.device as string)) errors.push("device must be desktop|tablet|mobile");
+  if (s.tokens !== undefined && (typeof s.tokens !== "object" || s.tokens === null || Array.isArray(s.tokens))) errors.push("tokens must be an object");
+  if (s.mappings !== undefined && (typeof s.mappings !== "object" || s.mappings === null || Array.isArray(s.mappings))) errors.push("mappings must be an object");
   return { valid: errors.length === 0, errors };
 }
 

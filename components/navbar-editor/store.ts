@@ -4,6 +4,7 @@ import type {
   DropdownNavItem,
   MegaNavItem,
 } from "./types";
+import type { DesignTokens, SemanticMappings } from "@/lib/design-tokens";
 
 export const PROJECT_VERSION = 1;
 
@@ -16,6 +17,8 @@ export interface ProjectState {
   version: number;
   items: NavItem[];
   appearance: AppearanceSettings;
+  tokens: DesignTokens;
+  mappings: SemanticMappings;
   selectedId: string | null;
   selectedTemplate: string;
   view: ViewMode;
@@ -61,6 +64,8 @@ export function createInitialState(items: NavItem[]): ProjectState {
     version: PROJECT_VERSION,
     items,
     appearance: { ...defaultAppearance },
+    tokens: { colors: {}, fontFamily: {}, fontSize: {}, fontWeight: {}, spacing: {}, borderRadius: {}, shadows: {}, breakpoints: {}, zIndex: {} },
+    mappings: { navbarBackground: { kind: "inherit" }, linkColor: { kind: "inherit" }, linkHover: { kind: "inherit" }, linkActive: { kind: "inherit" }, ctaBackground: { kind: "inherit" }, ctaText: { kind: "inherit" }, menuSurface: { kind: "inherit" }, borderColor: { kind: "inherit" }, fontFamily: { kind: "inherit" }, fontSize: { kind: "inherit" }, fontWeight: { kind: "inherit" }, borderRadius: { kind: "inherit" }, menuShadow: { kind: "inherit" } },
     selectedId: null,
     selectedTemplate: "mega",
     view: "preview",
@@ -85,6 +90,8 @@ export type EditorAction =
   | { type: "SET_INTERACTION_MODE"; mode: InteractionMode }
   | { type: "SET_DEVICE"; device: Device }
   | { type: "LOAD_TEMPLATE"; templateKey: string; items: NavItem[] }
+  | { type: "SET_TOKENS"; tokens: DesignTokens }
+  | { type: "SET_MAPPING"; slot: keyof SemanticMappings; value: SemanticMappings[keyof SemanticMappings] }
   | { type: "HYDRATE"; state: ProjectState };
 
 export function editorReducer(state: ProjectState, action: EditorAction): ProjectState {
@@ -191,6 +198,12 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
         selectedId: null,
       };
 
+    case "SET_TOKENS":
+      return { ...state, tokens: action.tokens };
+
+    case "SET_MAPPING":
+      return { ...state, mappings: { ...state.mappings, [action.slot]: action.value } };
+
     case "HYDRATE":
       return action.state;
 
@@ -238,6 +251,8 @@ export const actions = {
   setInteractionMode: (mode: InteractionMode): EditorAction => ({ type: "SET_INTERACTION_MODE", mode }),
   setDevice: (device: Device): EditorAction => ({ type: "SET_DEVICE", device }),
   loadTemplate: (templateKey: string, items: NavItem[]): EditorAction => ({ type: "LOAD_TEMPLATE", templateKey, items }),
+  setTokens: (tokens: DesignTokens): EditorAction => ({ type: "SET_TOKENS", tokens }),
+  setMapping: <K extends keyof SemanticMappings>(slot: K, value: SemanticMappings[K]): EditorAction => ({ type: "SET_MAPPING", slot, value }),
   hydrate: (state: ProjectState): EditorAction => ({ type: "HYDRATE", state }),
 };
 
@@ -263,6 +278,8 @@ const UNDOABLE_ACTIONS = new Set<EditorAction["type"]>([
   "SET_APPEARANCE_FIELD",
   "SET_APPEARANCE",
   "LOAD_TEMPLATE",
+  "SET_TOKENS",
+  "SET_MAPPING",
 ]);
 
 const HISTORY_LIMIT = 100;

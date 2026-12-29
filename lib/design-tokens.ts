@@ -125,9 +125,16 @@ export type SemanticSlot =
   | "navbarBackground"
   | "linkColor"
   | "linkHover"
+  | "linkActive"
   | "ctaBackground"
   | "ctaText"
-  | "menuSurface";
+  | "menuSurface"
+  | "borderColor"
+  | "fontFamily"
+  | "fontSize"
+  | "fontWeight"
+  | "borderRadius"
+  | "menuShadow";
 
 export type TokenValue =
   | { kind: "inherit" }
@@ -136,13 +143,20 @@ export type TokenValue =
 
 export type SemanticMappings = Record<SemanticSlot, TokenValue>;
 
-export const SEMANTIC_SLOTS: { slot: SemanticSlot; label: string }[] = [
-  { slot: "navbarBackground", label: "Navbar background" },
-  { slot: "linkColor", label: "Link colour" },
-  { slot: "linkHover", label: "Link hover" },
-  { slot: "ctaBackground", label: "CTA background" },
-  { slot: "ctaText", label: "CTA text" },
-  { slot: "menuSurface", label: "Menu surface" },
+export const SEMANTIC_SLOTS: { slot: SemanticSlot; label: string; group: string }[] = [
+  { slot: "navbarBackground", label: "Navbar background", group: "Surface" },
+  { slot: "menuSurface", label: "Menu surface", group: "Surface" },
+  { slot: "linkColor", label: "Link colour", group: "Foreground" },
+  { slot: "linkHover", label: "Link hover", group: "Interaction" },
+  { slot: "linkActive", label: "Link active", group: "Interaction" },
+  { slot: "ctaBackground", label: "CTA background", group: "Button" },
+  { slot: "ctaText", label: "CTA text", group: "Button" },
+  { slot: "borderColor", label: "Border colour", group: "Borders" },
+  { slot: "borderRadius", label: "Border radius", group: "Borders" },
+  { slot: "menuShadow", label: "Menu shadow", group: "Effects" },
+  { slot: "fontFamily", label: "Font family", group: "Typography" },
+  { slot: "fontSize", label: "Font size", group: "Typography" },
+  { slot: "fontWeight", label: "Font weight", group: "Typography" },
 ];
 
 /** Example import shown in the token mapper until a real theme is imported. */
@@ -168,9 +182,16 @@ export const DEFAULT_MAPPINGS: SemanticMappings = {
   navbarBackground: { kind: "token", token: "surface" },
   linkColor: { kind: "token", token: "brand-secondary" },
   linkHover: { kind: "token", token: "brand-primary" },
+  linkActive: { kind: "token", token: "brand-primary" },
   ctaBackground: { kind: "token", token: "brand-primary" },
   ctaText: { kind: "token", token: "surface" },
   menuSurface: { kind: "token", token: "surface" },
+  borderColor: { kind: "inherit" },
+  fontFamily: { kind: "token", token: "sans" },
+  fontSize: { kind: "token", token: "base" },
+  fontWeight: { kind: "token", token: "medium" },
+  borderRadius: { kind: "token", token: "md" },
+  menuShadow: { kind: "token", token: "menu" },
 };
 
 /** Resolve a mapped value to a concrete CSS colour for previews. */
@@ -178,6 +199,20 @@ export function resolveTokenValue(v: TokenValue, tokens: DesignTokens): string |
   if (v.kind === "custom") return v.value;
   if (v.kind === "token") return tokens.colors[v.token];
   return undefined;
+}
+
+/** Resolve a token reference against the appropriate token category. */
+export function resolveToken(slot: SemanticSlot, v: TokenValue, tokens: DesignTokens): string | undefined {
+  if (v.kind === "custom") return v.value;
+  if (v.kind !== "token") return undefined;
+  switch (slot) {
+    case "fontFamily": return tokens.fontFamily[v.token]?.join(", ");
+    case "fontSize": return tokens.fontSize[v.token];
+    case "fontWeight": return tokens.fontWeight[v.token];
+    case "borderRadius": return tokens.borderRadius[v.token];
+    case "menuShadow": return tokens.shadows[v.token];
+    default: return tokens.colors[v.token];
+  }
 }
 
 /** Tailwind class for a mapped colour slot, referencing the original token name. */
