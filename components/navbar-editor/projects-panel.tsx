@@ -9,16 +9,26 @@ import {
   listSnapshots, createSnapshot,
   encodePreviewLink,
 } from "@/lib/agency-store";
+import { importCmsJson } from "@/lib/cms-import";
+import { parseFigmaTokens, parseFigmaVariables } from "@/lib/figma-tokens";
 import { inputStyle } from "./settings-config";
 
 export function ProjectsPanel({
   currentState,
   onLoadProject,
+  onImportItems,
+  onImportTokens,
 }: {
   currentState: ProjectState;
   onLoadProject: (state: ProjectState) => void;
+  onImportItems: (items: ProjectState["items"]) => void;
+  onImportTokens: (tokens: import("@/lib/design-tokens").DesignTokens) => void;
 }) {
-  const [tab, setTab] = useState<"projects" | "versions" | "comments" | "templates" | "checklist" | "snapshots">("projects");
+  const [tab, setTab] = useState<"projects" | "versions" | "comments" | "templates" | "checklist" | "snapshots" | "import">("projects");
+  const [cmsJson, setCmsJson] = useState("");
+  const [cmsResult, setCmsResult] = useState<string | null>(null);
+  const [figmaJson, setFigmaJson] = useState("");
+  const [figmaFormat, setFigmaFormat] = useState<"tokens-plugin" | "variables-api">("tokens-plugin");
   const [projects, setProjects] = useState(listProjects());
   const [selectedId, setSelectedId] = useState<string | null>(projects[0]?.id ?? null);
   const [newName, setNewName] = useState("");
@@ -57,7 +67,7 @@ export function ProjectsPanel({
     <div>
       {/* Tab bar */}
       <div style={{ display: "flex", gap: 4, marginBottom: 14, flexWrap: "wrap" }}>
-        {(["projects", "versions", "comments", "templates", "checklist", "snapshots"] as const).map(t => (
+        {(["projects", "versions", "comments", "templates", "checklist", "snapshots", "import"] as const).map(t => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -229,6 +239,68 @@ export function ProjectsPanel({
             </div>
           ))}
           {snapshots.length === 0 && <div style={{ fontSize: 13, color: "#9ca3af" }}>No approval snapshots yet.</div>}
+        </>
+      )}
+
+      {/* Import tab — CMS + Figma */}
+      {tab === "import" && (
+        <>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 4 }}>Import navigation from CMS</div>
+          <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 8 }}>Auto-detects WordPress, Contentful, Strapi, Sanity or generic JSON.</div>
+          <textarea
+            value={cmsJson}
+            onChange={e => setCmsJson(e.target.value)}
+            placeholder='{ "items": [{ "title": "Home", "url": "/" }] }'
+            rows={5}
+            style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #e5e7eb", borderRadius: 8, fontFamily: "monospace", fontSize: 11, resize: "vertical" }}
+          />
+          <button
+            onClick={() => {
+              try {
+                const { items, adapter } = importCmsJson(cmsJson);
+                onImportItems(items);
+                setCmsResult(`✓ Imported ${items.length} items via ${adapter} adapter`);
+              } catch (e) {
+                setCmsResult(`✗ ${e instanceof Error ? e.message : "Parse error"}`);
+              }
+            }}
+            disabled={!cmsJson.trim()}
+            style={{ width: "100%", marginTop: 6, padding: "8px 12px", background: cmsJson.trim() ? "#6366f1" : "#e5e7eb", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: cmsJson.trim() ? "pointer" : "default" }}
+          >
+            Import from CMS
+          </button>
+          {cmsResult && <div style={{ marginTop: 6, fontSize: 12, color: cmsResult.startsWith("✓") ? "#16a34a" : "#ef4444" }}>{cmsResult}</div>}
+
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", margin: "20px 0 4px" }}>Import Figma design tokens</div>
+          <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
+            {(["tokens-plugin", "variables-api"] as const).map(f => (
+              <button key={f} onClick={() => setFigmaFormat(f)} style={{ fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 6, border: "1px solid", borderColor: figmaFormat === f ? "#6366f1" : "#e5e7eb", background: figmaFormat === f ? "#f5f3ff" : "#fff", color: figmaFormat === f ? "#6366f1" : "#6b7280", cursor: "pointer" }}>
+                {f === "tokens-plugin" ? "Tokens plugin" : "Variables API"}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={figmaJson}
+            onChange={e => setFigmaJson(e.target.value)}
+            placeholder='{ "brand": { "value": "#6366f1", "type": "color" } }'
+            rows={5}
+            style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #e5e7eb", borderRadius: 8, fontFamily: "monospace", fontSize: 11, resize: "vertical" }}
+          />
+          <button
+            onClick={() => {
+              try {
+                const tokens = figmaFormat === "tokens-plugin" ? parseFigmaTokens(figmaJson) : parseFigmaVariables(figmaJson);
+                onImportTokens(tokens);
+                setCmsResult(`✓ Imported ${Object.keys(tokens.colors).length} colour tokens from Figma`);
+              } catch (e) {
+                setCmsResult(`✗ ${e instanceof Error ? e.message : "Parse error"}`);
+              }
+            }}
+            disabled={!figmaJson.trim()}
+            style={{ width: "100%", marginTop: 6, padding: "8px 12px", background: figmaJson.trim() ? "#6366f1" : "#e5e7eb", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: figmaJson.trim() ? "pointer" : "default" }}
+          >
+            Import from Figma
+          </button>
         </>
       )}
     </div>
