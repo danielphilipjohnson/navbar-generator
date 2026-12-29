@@ -2,7 +2,12 @@ import type * as React from "react";
 import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop" }: NavbarPreviewProps) {
+  const visibleItems = items.filter(it => {
+    if (device === "mobile") return it.visibleOnMobile !== false;
+    if (device === "tablet") return it.visibleOnTablet !== false;
+    return true;
+  });
   const { logo, brandColor, fontSize, height, unit } = appearance;
   const sized = `${fontSize}${unit}`;
   const navHeight = `${height}${unit}`;
@@ -33,11 +38,11 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
           {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
         </div>
         <div className="flex items-center gap-4 overflow-x-auto">
-          {items.map((item, i) => (
+          {visibleItems.map((item) => (
             <div key={item.id} className="contents">
-            {interactionMode === "edit" && onAddItemAt && i < items.length - 1 && (
+            {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
               <button
-                onClick={(e) => { e.stopPropagation(); onAddItemAt(i + 1); }}
+                onClick={(e) => { e.stopPropagation(); onAddItemAt(items.findIndex(x => x.id === item.id) + 1); }}
                 title="Insert nav item here"
                 className="w-5 h-5 rounded-full border border-dashed border-indigo-300 bg-white text-indigo-400 text-xs font-bold flex items-center justify-center cursor-pointer hover:bg-indigo-50 hover:border-indigo-400 hover:text-indigo-500 shrink-0 self-center transition-colors"
               >
@@ -89,7 +94,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
 
       {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
       {(() => {
-        const dd = items.find(i => i.id === activeMenu && i.type === "dropdown") as DropdownNavItem | undefined;
+        const dd = visibleItems.find(i => i.id === activeMenu && i.type === "dropdown") as DropdownNavItem | undefined;
         if (!dd || dropdownLeft === null) return null;
         return (
           <div
@@ -110,7 +115,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
 
       {/* Mega Menu — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
       {(() => {
-        const mega = items.find(i => i.id === activeMenu && i.type === "mega") as MegaNavItem | undefined;
+        const mega = visibleItems.find(i => i.id === activeMenu && i.type === "mega") as MegaNavItem | undefined;
         if (!mega) return null;
         return (
           <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">

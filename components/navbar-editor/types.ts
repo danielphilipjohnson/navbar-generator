@@ -7,6 +7,8 @@ export interface BaseNavItem {
   label: string;
   href: string;
   isCta?: boolean;
+  visibleOnMobile?: boolean;
+  visibleOnTablet?: boolean;
 }
 
 export interface SimpleNavItem extends BaseNavItem {
@@ -110,6 +112,7 @@ export interface NavbarPreviewProps {
   onSelectItem?: (id: string) => void;
   onAddItemAt?: (index: number) => void;
   interactionMode: "edit" | "preview";
+  device?: "desktop" | "tablet" | "mobile";
 }
 
 export interface StructureNodeProps {

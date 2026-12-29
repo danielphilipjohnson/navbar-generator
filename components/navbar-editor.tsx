@@ -130,6 +130,8 @@ export type NavItem = {
   href: string;
   type: "link" | "dropdown" | "mega";
   isCta?: boolean;
+  visibleOnMobile?: boolean;
+  visibleOnTablet?: boolean;
   children?: { label: string; href: string }[];
   columns?: {
     heading: string;
@@ -856,6 +858,33 @@ function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose }: Ins
             }} />
           </span>
         </button>
+
+        {([["visibleOnMobile", "Visible on mobile"], ["visibleOnTablet", "Visible on tablet"]] as const).map(([key, label]) => (
+          <label
+            key={key}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              cursor: "pointer",
+              fontSize: 13,
+              fontWeight: 600,
+              color: "#374151",
+              padding: "8px 10px",
+              border: "1px solid #e5e7eb",
+              borderRadius: 7,
+              marginBottom: 8,
+            }}
+          >
+            {label}
+            <input
+              type="checkbox"
+              checked={item[key] !== false}
+              onChange={e => onUpdate({ ...item, [key]: e.target.checked } as NavItem)}
+              style={{ width: 16, height: 16, accentColor: "#6366f1", cursor: "pointer" }}
+            />
+          </label>
+        ))}
       </div>
 
       {item.type === "dropdown" && (
@@ -900,6 +929,7 @@ export default function NavbarEditor() {
   const [showCodeSheet, setShowCodeSheet] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [interactionMode, setInteractionMode] = useState<"edit" | "preview">("edit");
+  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const selectedItem = items.find(i => i.id === selectedId) ?? null;
@@ -1268,14 +1298,15 @@ export default function NavbarEditor() {
             </div>
 
             <div style={{ display: "flex", gap: 6 }}>
-              {["desktop", "tablet", "mobile"].map(d => (
+              {(["desktop", "tablet", "mobile"] as const).map(d => (
                 <button
                   key={d}
                   title={d}
+                  onClick={() => setDevice(d)}
                   style={{
-                    background: d === "desktop" ? "#f5f3ff" : "transparent",
+                    background: device === d ? "#f5f3ff" : "transparent",
                     border: "1px solid",
-                    borderColor: d === "desktop" ? "#c4b5fd" : "#e5e7eb",
+                    borderColor: device === d ? "#c4b5fd" : "#e5e7eb",
                     borderRadius: 6,
                     padding: "5px 10px",
                     fontSize: 14,
@@ -1295,7 +1326,13 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} onAddItemAt={addItemAt} interactionMode={interactionMode} />
+                <div style={{
+                  maxWidth: device === "tablet" ? 768 : device === "mobile" ? 390 : "none",
+                  margin: device === "desktop" ? "0" : "0 auto",
+                  ...(device !== "desktop" ? { border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden" } : {}),
+                }}>
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} onAddItemAt={addItemAt} interactionMode={interactionMode} device={device} />
+                </div>
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
