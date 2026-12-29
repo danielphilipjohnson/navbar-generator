@@ -33,6 +33,8 @@ export interface MegaMenuLink {
 
 export interface MegaMenuColumn {
   heading: string;
+  desc?: string;
+  icon?: string;
   links: MegaMenuLink[];
 }
 

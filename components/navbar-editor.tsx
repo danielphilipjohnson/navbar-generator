@@ -52,15 +52,15 @@ const TEMPLATES: Templates = {
       {
         id: "2", label: "Products", href: "/products", type: "mega",
         columns: [
-          { heading: "By Product", links: [{ label: "Product A", href: "/products/a", desc: "Core platform", icon: "🚀" }, { label: "Product B", href: "/products/b", desc: "Advanced suite", icon: "🧩" }] },
-          { heading: "Resources", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features", icon: "⚖️" }, { label: "Docs", href: "/docs", desc: "Technical guides", icon: "📚" }] },
+          { heading: "By Product", desc: "Explore the platform", icon: "📦", links: [{ label: "Product A", href: "/products/a", desc: "Core platform", icon: "🚀" }, { label: "Product B", href: "/products/b", desc: "Advanced suite", icon: "🧩" }] },
+          { heading: "Resources", desc: "Guides and comparisons", icon: "🗂️", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features", icon: "⚖️" }, { label: "Docs", href: "/docs", desc: "Technical guides", icon: "📚" }] },
         ],
       },
       {
         id: "3", label: "Solutions", href: "/solutions", type: "mega",
         columns: [
-          { heading: "By Team", links: [{ label: "Engineering", href: "/solutions/eng", desc: "For dev teams", icon: "🛠️" }, { label: "Marketing", href: "/solutions/mkt", desc: "Growth tools", icon: "📈" }] },
-          { heading: "By Industry", links: [{ label: "SaaS", href: "/solutions/saas", desc: "B2B companies", icon: "☁️" }, { label: "E-commerce", href: "/solutions/ecom", desc: "Retail brands", icon: "🛒" }] },
+          { heading: "By Team", desc: "Solutions for every department", icon: "👥", links: [{ label: "Engineering", href: "/solutions/eng", desc: "For dev teams", icon: "🛠️" }, { label: "Marketing", href: "/solutions/mkt", desc: "Growth tools", icon: "📈" }] },
+          { heading: "By Industry", desc: "Tailored to your vertical", icon: "🏭", links: [{ label: "SaaS", href: "/solutions/saas", desc: "B2B companies", icon: "☁️" }, { label: "E-commerce", href: "/solutions/ecom", desc: "Retail brands", icon: "🛒" }] },
         ],
       },
       {
@@ -114,6 +114,8 @@ export type NavItem = {
   children?: { label: string; href: string }[];
   columns?: {
     heading: string;
+    desc?: string;
+    icon?: string;
     links: { label: string; href: string; desc?: string; icon?: string }[];
   }[];
 };`;
@@ -204,9 +206,16 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
                   color: "#9ca3af",
                   padding: "4px 10px",
                   marginTop: 4,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}>
+                  {col.icon && <span>{col.icon}</span>}
                   {col.heading}
                 </div>
+                {col.desc && (
+                  <div style={{ fontSize: 11, color: "#9ca3af", padding: "0 10px 4px" }}>{col.desc}</div>
+                )}
                 {col.links.map((link, li) => (
                   <div key={li} style={{
                     display: "flex",
