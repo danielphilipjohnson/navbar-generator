@@ -7,7 +7,9 @@ import type {
   MegaNavItem,
   StructureNodeProps,
   EditPanelProps,
-  ExportedNavItem
+  ExportedNavItem,
+  AppearanceSettings,
+  UnitType
 } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
@@ -443,6 +445,21 @@ export default function NavbarEditor() {
   const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceSettings>({
+    logo: "acme.",
+    brandColor: "#6366f1",
+    fontSize: 14,
+    height: 64,
+    unit: "px",
+  });
+
+  const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
+    setAppearance(prev => ({ ...prev, [key]: value }));
+
+  const parseNumber = (raw: string, fallback: number) => {
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
   const isMobile = useMediaQuery("(max-width: 860px)");
 
   const loadTemplate = (key: string) => {
@@ -583,37 +600,71 @@ export default function NavbarEditor() {
                   Appearance
                 </div>
                 {[
-                  { label: "Logo", value: "acme." },
-                  { label: "Brand Color", value: "#6366f1", type: "color" },
-                  { label: "Font Size", value: "14px" },
-                  { label: "Height", value: "64px" },
+                  { label: "Logo", value: appearance.logo, onChange: (v: string) => setAppearanceField("logo", v) },
+                  { label: "Font Size", value: String(appearance.fontSize), onChange: (v: string) => setAppearanceField("fontSize", parseNumber(v, appearance.fontSize)) },
+                  { label: "Height", value: String(appearance.height), onChange: (v: string) => setAppearanceField("height", parseNumber(v, appearance.height)) },
                 ].map(field => (
                   <div key={field.label} style={{ marginBottom: 14 }}>
                     <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
                       {field.label}
                     </label>
-                    {field.type === "color" ? (
-                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        <input type="color" defaultValue={field.value} style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }} />
-                        <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{field.value}</span>
-                      </div>
-                    ) : (
-                      <input
-                        defaultValue={field.value}
-                        style={{
-                          width: "100%",
-                          padding: "7px 10px",
-                          border: "1px solid #e5e7eb",
-                          borderRadius: 7,
-                          fontSize: 13,
-                          color: "#374151",
-                          outline: "none",
-                          boxSizing: "border-box",
-                        }}
-                      />
-                    )}
+                    <input
+                      value={field.value}
+                      onChange={e => field.onChange(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "7px 10px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: 7,
+                        fontSize: 13,
+                        color: "#374151",
+                        outline: "none",
+                        boxSizing: "border-box",
+                      }}
+                    />
                   </div>
                 ))}
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+                    Brand Color
+                  </label>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="color"
+                      value={appearance.brandColor}
+                      onChange={e => setAppearanceField("brandColor", e.target.value)}
+                      style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
+                    />
+                    <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{appearance.brandColor}</span>
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+                    Unit
+                  </label>
+                  <select
+                    value={appearance.unit}
+                    onChange={e => setAppearanceField("unit", e.target.value as UnitType)}
+                    style={{
+                      width: "100%",
+                      padding: "7px 10px",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: 7,
+                      fontSize: 13,
+                      color: "#374151",
+                      outline: "none",
+                      boxSizing: "border-box",
+                      background: "#fff",
+                    }}
+                  >
+                    <option value="px">px — pixels</option>
+                    <option value="rem">rem — root em</option>
+                    <option value="em">em — relative to parent</option>
+                    <option value="%">% — percent</option>
+                  </select>
+                </div>
               </div>
             )}
           </div>
@@ -690,7 +741,7 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} />
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
