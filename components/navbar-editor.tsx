@@ -1236,7 +1236,7 @@ export default function NavbarEditor() {
           {/* Canvas Area */}
           <div
             style={{ flex: 1, overflowY: "auto", padding: view === "preview" ? 0 : 24 }}
-            onClick={() => setActiveMenu(null)}
+            onClick={() => { setActiveMenu(null); setSelectedId(null); }}
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
