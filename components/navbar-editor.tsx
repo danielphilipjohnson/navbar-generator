@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useRef, useSyncExternalStore } from "react";
+import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import type { 
   NavItem, 
   Templates, 
@@ -343,7 +343,9 @@ function EditPanel({ items, setItems, selectedId, onSelectItem }: EditPanelProps
   };
   const addItem = () => {
     if (!newLabel.trim()) return;
-    setItems(prev => [...prev, { id: Date.now().toString(), label: newLabel, href: `/${newLabel.toLowerCase().replace(/\s+/g, "-")}`, type: "link" }]);
+    const newItem: NavItem = { id: Date.now().toString(), label: newLabel, href: `/${newLabel.toLowerCase().replace(/\s+/g, "-")}`, type: "link" };
+    setItems(prev => [...prev, newItem]);
+    onSelectItem(newItem.id);
     setNewLabel("");
   };
 
@@ -392,6 +394,7 @@ function EditPanel({ items, setItems, selectedId, onSelectItem }: EditPanelProps
           return (
             <div key={item.id}>
               <div
+                id={`nav-row-${item.id}`}
                 draggable
                 onClick={() => onSelectItem(isSelected ? null : item.id)}
                 onDragStart={e => handleDragStart(e, item.id)}
@@ -871,6 +874,12 @@ export default function NavbarEditor() {
     setItems(prev => [...prev.slice(0, index), newItem, ...prev.slice(index)]);
     handleSelectItem(newItem.id);
   };
+
+  useEffect(() => {
+    if (selectedId) {
+      document.getElementById(`nav-row-${selectedId}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [selectedId]);
 
   const updateItemFull = (updated: NavItem) => {
     setItems(prev => prev.map(item => item.id === updated.id ? updated : item));

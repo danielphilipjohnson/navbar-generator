@@ -44,7 +44,10 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 +
               </button>
             )}
-            <div className="relative">
+            <div
+              className="relative"
+              style={interactionMode === "edit" && selectedId && selectedId !== item.id ? { opacity: 0.35, transition: "opacity 0.15s" } : { transition: "opacity 0.15s" }}
+            >
               {selectedId === item.id && (
                 <span className="absolute -top-[22px] left-0 bg-indigo-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-20 whitespace-nowrap pointer-events-none">
                   {item.label}
