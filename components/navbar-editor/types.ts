@@ -31,11 +31,15 @@ export interface MegaMenuLink {
   icon?: string;
 }
 
+export type MegaMenuColumnType = "links" | "rich" | "feature" | "editorial" | "product" | "blank";
+
 export interface MegaMenuColumn {
   heading: string;
   desc?: string;
   icon?: string;
+  type?: MegaMenuColumnType;
   links: MegaMenuLink[];
+  feature?: MegaMenuFeatured;
 }
 
 export interface MegaMenuFeatured {

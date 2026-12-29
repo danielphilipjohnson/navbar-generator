@@ -1,13 +1,25 @@
 import type * as React from "react";
 import { useState } from "react";
-import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem } from "./types";
+import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuColumnType, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem } from "./types";
 import { InlineField } from "./inline-field";
+
+const COLUMN_TYPES: { type: MegaMenuColumnType; icon: string; name: string; desc: string }[] = [
+  { type: "links", icon: "☰", name: "Link group", desc: "Traditional navigation links" },
+  { type: "rich", icon: "≡", name: "Rich links", desc: "Icons and descriptions" },
+  { type: "feature", icon: "🖼️", name: "Featured content", desc: "Promotional image and CTA" },
+  { type: "editorial", icon: "📰", name: "Editorial", desc: "Featured article or resource" },
+  { type: "product", icon: "📦", name: "Product", desc: "Product highlight card" },
+  { type: "blank", icon: "＋", name: "Blank column", desc: "Empty column" },
+];
+
+const FEATURE_TYPES: MegaMenuColumnType[] = ["feature", "editorial", "product"];
 
 export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) {
   const columns = item.columns || [];
   const [collapsedCols, setCollapsedCols] = useState<Record<number, boolean>>({});
   const [gridOpen, setGridOpen] = useState(true);
   const [featuredOpen, setFeaturedOpen] = useState(true);
+  const [showColPicker, setShowColPicker] = useState(false);
 
   const updateColumn = (ci: number, field: keyof MegaMenuColumn, val: string) => {
     const updated = columns.map((c, i) => i === ci ? { ...c, [field]: val } : c);
@@ -41,10 +53,31 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
 
   const removeColumn = (ci: number) => onUpdate({ ...item, columns: columns.filter((_, i) => i !== ci) });
 
-  const addColumn = () => onUpdate({
-    ...item,
-    columns: [...columns, { heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }]
-  });
+  const addColumn = (type: MegaMenuColumnType = "links") => {
+    const base = { heading: "New Section", type, links: type === "blank" ? [] : [{ label: "Link", href: "/link", desc: "" }] };
+    onUpdate({
+      ...item,
+      columns: [...columns, FEATURE_TYPES.includes(type) ? { ...base, feature: { badge: "New!", title: "Featured", desc: "", ctaLabel: "Learn more", ctaHref: "/", bg: "linear-gradient(135deg,#6366f1,#8b5cf6)" } } : base]
+    });
+    setShowColPicker(false);
+  };
+
+  const setColumnType = (ci: number, type: MegaMenuColumnType) => {
+    const updated = columns.map((c, i) => {
+      if (i !== ci) return c;
+      const next: MegaMenuColumn = { ...c, type };
+      if (FEATURE_TYPES.includes(type) && !next.feature) {
+        next.feature = { badge: "New!", title: "Featured", desc: "", ctaLabel: "Learn more", ctaHref: "/", bg: "linear-gradient(135deg,#6366f1,#8b5cf6)" };
+      }
+      return next;
+    });
+    onUpdate({ ...item, columns: updated });
+  };
+
+  const setColFeature = (ci: number, field: keyof MegaMenuFeatured, val: string) => {
+    const updated = columns.map((c, i) => i === ci ? { ...c, feature: { ...c.feature, [field]: val } as MegaMenuFeatured } : c);
+    onUpdate({ ...item, columns: updated });
+  };
 
   const setFeatured = (field: keyof MegaMenuFeatured, val: string) => {
     onUpdate({ ...item, featured: { ...item.featured, [field]: val } as MegaMenuFeatured });
@@ -114,6 +147,16 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
                 className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm font-bold text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
               />
               <div className="mt-2">
+                <div className="mb-2">
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column type</div>
+                  <select
+                    value={col.type || "links"}
+                    onChange={e => setColumnType(ci, e.target.value as MegaMenuColumnType)}
+                    className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
+                  >
+                    {COLUMN_TYPES.map(t => <option key={t.type} value={t.type}>{t.icon} {t.name}</option>)}
+                  </select>
+                </div>
                 <InlineField label="Icon" value={col.icon || ""} onChange={v => updateColumn(ci, "icon", v)} placeholder="Emoji shown left of heading (optional)" />
                 <InlineField label="Description" value={col.desc || ""} onChange={v => updateColumn(ci, "desc", v)} placeholder="Text under the heading (optional)" />
               </div>
@@ -126,8 +169,21 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             </button>
           </div>
 
+          {/* Column body: feature card or link list */}
+          {!collapsedCols[ci] && FEATURE_TYPES.includes(col.type ?? "links") && col.feature && (
+            <div className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm">
+              <InlineField label="Badge" value={col.feature.badge || ""} onChange={v => setColFeature(ci, "badge", v)} placeholder="e.g. New!" />
+              <InlineField label="Image URL" value={col.feature.image || ""} onChange={v => setColFeature(ci, "image", v)} placeholder="https://… (optional)" />
+              <InlineField label="Title" value={col.feature.title} onChange={v => setColFeature(ci, "title", v)} placeholder="Card title" />
+              <InlineField label="Description" value={col.feature.desc || ""} onChange={v => setColFeature(ci, "desc", v)} placeholder="Short description (optional)" />
+              <InlineField label="Button label" value={col.feature.ctaLabel || ""} onChange={v => setColFeature(ci, "ctaLabel", v)} placeholder="e.g. Learn more" />
+              <InlineField label="Button URL" value={col.feature.ctaHref || ""} onChange={v => setColFeature(ci, "ctaHref", v)} placeholder="/path" />
+              <InlineField label="Background" value={col.feature.bg || ""} onChange={v => setColFeature(ci, "bg", v)} placeholder="CSS color or gradient" />
+            </div>
+          )}
+
           {/* Links */}
-          {!collapsedCols[ci] && col.links.map((link, li) => (
+          {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && col.links.map((link, li) => (
             <div key={li} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm transition-colors">
               <div className="flex justify-between items-center mb-1">
                 <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Link {li + 1}</span>
@@ -145,31 +201,55 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             </div>
           ))}
 
+          {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && (
+            <button
+              onClick={() => addLink(ci)}
+              className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
+            >
+              + Add Link
+            </button>
+          )}
           {!collapsedCols[ci] && (
-            <>
-              <button
-                onClick={() => addLink(ci)}
-                className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
-              >
-                + Add Link
-              </button>
-              <button
-                onClick={() => removeColumn(ci)}
-                className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all"
-              >
-                ✕ Remove column
-              </button>
-            </>
+            <button
+              onClick={() => removeColumn(ci)}
+              className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all"
+            >
+              ✕ Remove column
+            </button>
           )}
         </div>
       ))}
 
-      <button
-        onClick={addColumn}
-        className="w-full py-2 border border-dashed border-indigo-300 rounded-xl bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-400 transition-all"
-      >
-        + Add Column
-      </button>
+      {showColPicker ? (
+        <div className="border border-indigo-100 rounded-xl p-2 mb-2">
+          <div className="grid grid-cols-2 gap-2">
+            {COLUMN_TYPES.map(t => (
+              <button
+                key={t.type}
+                onClick={() => addColumn(t.type)}
+                className="text-left border border-gray-200 rounded-lg p-2.5 bg-white cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/50 transition-all"
+              >
+                <div className="text-lg mb-1">{t.icon}</div>
+                <div className="text-xs font-bold text-gray-900">{t.name}</div>
+                <div className="text-[10px] text-gray-400 leading-snug">{t.desc}</div>
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setShowColPicker(false)}
+            className="w-full mt-2 py-1.5 bg-transparent border-none text-gray-400 text-xs font-semibold cursor-pointer hover:text-gray-600"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowColPicker(true)}
+          className="w-full py-2 border border-dashed border-indigo-300 rounded-xl bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-400 transition-all"
+        >
+          + Add Column
+        </button>
+      )}
 
       {/* Icon grid */}
       <div className="mt-4 border-t border-indigo-100 pt-3">
