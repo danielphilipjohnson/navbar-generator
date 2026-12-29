@@ -55,6 +55,14 @@ const TEMPLATES: Templates = {
           { heading: "By Product", desc: "Explore the platform", icon: "📦", links: [{ label: "Product A", href: "/products/a", desc: "Core platform", icon: "🚀" }, { label: "Product B", href: "/products/b", desc: "Advanced suite", icon: "🧩" }] },
           { heading: "Resources", desc: "Guides and comparisons", icon: "🗂️", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features", icon: "⚖️" }, { label: "Docs", href: "/docs", desc: "Technical guides", icon: "📚" }] },
         ],
+        featured: {
+          badge: "New!",
+          title: "Adaptive content",
+          desc: "Explore the possibilities of adaptive content for yourself",
+          ctaLabel: "Visit our demo site",
+          ctaHref: "/demo",
+          bg: "linear-gradient(135deg,#ec4899,#8b5cf6)",
+        },
       },
       {
         id: "3", label: "Solutions", href: "/solutions", type: "mega",
@@ -118,6 +126,15 @@ export type NavItem = {
     icon?: string;
     links: { label: string; href: string; desc?: string; icon?: string }[];
   }[];
+  featured?: {
+    badge?: string;
+    image?: string;
+    title: string;
+    desc?: string;
+    ctaLabel?: string;
+    ctaHref?: string;
+    bg?: string;
+  };
 };`;
 };
 
@@ -245,6 +262,21 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
               <StructureNode key={child.id} item={{ ...child, type: "link" }} depth={depth + 1} />
             ))
           ) : null}
+          {'featured' in item && item.featured && (
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "5px 10px",
+              fontSize: 13,
+              color: "#6366f1",
+              fontWeight: 600,
+              borderRadius: 5,
+            }}>
+              <span>★</span>
+              <span>Featured: {item.featured.title}</span>
+            </div>
+          )}
         </div>
       )}
     </div>
