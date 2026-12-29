@@ -866,6 +866,12 @@ export default function NavbarEditor() {
     if (isMobile && id) setMobileNavOpen(false);
   };
 
+  const addItemAt = (index: number) => {
+    const newItem: NavItem = { id: Date.now().toString(), label: "New", href: "/new", type: "link" };
+    setItems(prev => [...prev.slice(0, index), newItem, ...prev.slice(index)]);
+    handleSelectItem(newItem.id);
+  };
+
   const updateItemFull = (updated: NavItem) => {
     setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
   };
@@ -1240,7 +1246,7 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} interactionMode={interactionMode} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} onAddItemAt={addItemAt} interactionMode={interactionMode} />
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",

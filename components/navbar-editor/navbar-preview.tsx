@@ -2,7 +2,7 @@ import type * as React from "react";
 import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, interactionMode }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode }: NavbarPreviewProps) {
   const { logo, brandColor, fontSize, height, unit } = appearance;
   const sized = `${fontSize}${unit}`;
   const navHeight = `${height}${unit}`;
@@ -33,8 +33,18 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
           {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
         </div>
         <div className="flex items-center gap-4 overflow-x-auto">
-          {items.map((item) => (
-            <div key={item.id} className="relative">
+          {items.map((item, i) => (
+            <div key={item.id} className="contents">
+            {interactionMode === "edit" && onAddItemAt && i < items.length - 1 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onAddItemAt(i + 1); }}
+                title="Insert nav item here"
+                className="w-5 h-5 rounded-full border border-dashed border-indigo-300 bg-white text-indigo-400 text-xs font-bold flex items-center justify-center cursor-pointer hover:bg-indigo-50 hover:border-indigo-400 hover:text-indigo-500 shrink-0 self-center transition-colors"
+              >
+                +
+              </button>
+            )}
+            <div className="relative">
               {selectedId === item.id && (
                 <span className="absolute -top-[22px] left-0 bg-indigo-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-20 whitespace-nowrap pointer-events-none">
                   {item.label}
@@ -68,6 +78,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 </button>
               )}
 
+            </div>
             </div>
           ))}
         </div>
