@@ -135,7 +135,17 @@ export type NavItem = {
     heading: string;
     desc?: string;
     icon?: string;
+    type?: "links" | "rich" | "feature" | "editorial" | "product" | "blank";
     links: { label: string; href: string; desc?: string; icon?: string }[];
+    feature?: {
+      badge?: string;
+      image?: string;
+      title: string;
+      desc?: string;
+      ctaLabel?: string;
+      ctaHref?: string;
+      bg?: string;
+    };
   }[];
   featured?: {
     badge?: string;
@@ -248,7 +258,13 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
                 {col.desc && (
                   <div style={{ fontSize: 11, color: "#9ca3af", padding: "0 10px 4px" }}>{col.desc}</div>
                 )}
-                {col.links.map((link, li) => (
+                {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 10px", fontSize: 13, color: "#6366f1", fontWeight: 600 }}>
+                    <span>★</span>
+                    <span>{col.feature.title}</span>
+                  </div>
+                )}
+                {!((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) && col.links.map((link, li) => (
                   <div key={li} style={{
                     display: "flex",
                     alignItems: "center",
@@ -735,19 +751,42 @@ const typeColor: Record<string, string> = {
 
 function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose }: InspectorPanelProps) {
   return (
-    <div style={{ padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{
+        flexShrink: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "12px 16px",
+        borderBottom: "1px solid #f3f4f6",
+        background: "#fff",
+      }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           Inspector
         </span>
         <button
           onClick={onClose}
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", fontSize: 14 }}
+          aria-label="Close inspector"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 8,
+            background: "#f4f4f8",
+            border: "none",
+            cursor: "pointer",
+            color: "#374151",
+            fontSize: 16,
+            lineHeight: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
           ✕
         </button>
       </div>
 
+      <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a2e", marginBottom: 6 }}>
         {item.isCta ? `🎯 ${item.label}` : item.label}
       </div>
@@ -847,6 +886,7 @@ function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose }: Ins
       >
         Delete item
       </button>
+      </div>
     </div>
   );
 }
@@ -1333,7 +1373,7 @@ export default function NavbarEditor() {
           <div
             style={{
               ...(isMobile
-                ? { position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 100%)", zIndex: 70, boxShadow: "-8px 0 30px rgba(0,0,0,0.12)" }
+                ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", zIndex: 70, display: "flex", flexDirection: "column", overflow: "hidden" }
                 : { width: 300, flexShrink: 0, borderLeft: "1px solid #e5e7eb", boxShadow: "-4px 0 20px rgba(0,0,0,0.04)" }),
               background: "#fff",
               overflowY: "auto",

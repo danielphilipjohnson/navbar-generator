@@ -116,6 +116,34 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
           <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
             {mega.columns?.map((col, ci) => (
               <div key={ci}>
+                {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) ? (
+                  <div
+                    className="w-[240px] rounded-2xl p-4 flex flex-col text-white overflow-hidden"
+                    style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}
+                  >
+                    {col.feature.badge && (
+                      <span className="self-start bg-white/90 text-gray-900 text-[10px] font-bold rounded-full px-2 py-0.5 mb-2">
+                        {col.feature.badge}
+                      </span>
+                    )}
+                    {col.feature.image && (
+                      <div
+                        className="w-full h-20 rounded-lg mb-2 bg-white/20 bg-cover bg-center"
+                        style={{ backgroundImage: `url(${col.feature.image})` }}
+                      />
+                    )}
+                    <div className="text-sm font-bold leading-snug mb-0.5">{col.feature.title}</div>
+                    {col.feature.desc && (
+                      <div className="text-[11px] text-white/80 mb-2 leading-snug">{col.feature.desc}</div>
+                    )}
+                    {col.feature.ctaLabel && (
+                      <span className="mt-auto inline-flex items-center gap-1 bg-white text-gray-900 text-xs font-semibold rounded-lg px-3 py-1.5 self-start cursor-pointer">
+                        {col.feature.ctaLabel} →
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                <>
                 <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-1 flex items-center gap-1.5">
                   {col.icon && <span>{col.icon}</span>}
                   {col.heading}
@@ -136,6 +164,8 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                     )}
                   </div>
                 ))}
+                </>
+                )}
               </div>
             ))}
             {mega.grid && mega.grid.items.length > 0 && (
