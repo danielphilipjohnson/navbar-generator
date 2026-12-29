@@ -9,7 +9,7 @@ import type { DesignTokens, SemanticMappings, ThemeMode, CustomFont } from "@/li
 export const PROJECT_VERSION = 1;
 
 export type ViewMode = "preview" | "structure";
-export type SidePanel = "edit" | "settings" | "templates";
+export type SidePanel = "edit" | "settings" | "templates" | "projects";
 export type InteractionMode = "edit" | "preview";
 export type Device = "desktop" | "tablet" | "mobile";
 
