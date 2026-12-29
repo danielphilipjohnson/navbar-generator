@@ -1,5 +1,5 @@
 import type * as React from "react";
-import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink } from "./types";
+import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink, MegaMenuFeatured, MegaNavItem } from "./types";
 import { InlineField } from "./inline-field";
 
 export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) {
@@ -41,6 +41,19 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
     ...item,
     columns: [...columns, { heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }]
   });
+
+  const setFeatured = (field: keyof MegaMenuFeatured, val: string) => {
+    onUpdate({ ...item, featured: { ...item.featured, [field]: val } as MegaMenuFeatured });
+  };
+  const addFeatured = () => onUpdate({
+    ...item,
+    featured: { badge: "New!", image: "", title: "Featured", desc: "", ctaLabel: "Learn more", ctaHref: "/", bg: "linear-gradient(135deg,#6366f1,#8b5cf6)" }
+  });
+  const removeFeatured = () => {
+    const rest = { ...item } as Partial<MegaNavItem>;
+    delete rest.featured;
+    onUpdate(rest as MegaNavItem);
+  };
 
   return (
     <div>
@@ -105,12 +118,43 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
         </div>
       ))}
 
-      <button 
-        onClick={addColumn} 
+      <button
+        onClick={addColumn}
         className="w-full py-2 border border-dashed border-indigo-300 rounded-xl bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-400 transition-all"
       >
         + Add Column
       </button>
+
+      {/* Featured card */}
+      <div className="mt-4 border-t border-indigo-100 pt-3">
+        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+          Featured card (right side)
+        </div>
+        {item.featured ? (
+          <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
+            <InlineField label="Badge" value={item.featured.badge || ""} onChange={v => setFeatured("badge", v)} placeholder="e.g. New!" />
+            <InlineField label="Image URL" value={item.featured.image || ""} onChange={v => setFeatured("image", v)} placeholder="https://… (optional)" />
+            <InlineField label="Title" value={item.featured.title} onChange={v => setFeatured("title", v)} placeholder="Card title" />
+            <InlineField label="Description" value={item.featured.desc || ""} onChange={v => setFeatured("desc", v)} placeholder="Card description (optional)" />
+            <InlineField label="Button label" value={item.featured.ctaLabel || ""} onChange={v => setFeatured("ctaLabel", v)} placeholder="e.g. Learn more" />
+            <InlineField label="Button URL" value={item.featured.ctaHref || ""} onChange={v => setFeatured("ctaHref", v)} placeholder="/path" />
+            <InlineField label="Background" value={item.featured.bg || ""} onChange={v => setFeatured("bg", v)} placeholder="CSS color or gradient" />
+            <button
+              onClick={removeFeatured}
+              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2"
+            >
+              ✕ Remove featured card
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={addFeatured}
+            className="w-full py-2 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-300 transition-all"
+          >
+            + Add featured card
+          </button>
+        )}
+      </div>
     </div>
   );
 }
