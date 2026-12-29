@@ -52,15 +52,15 @@ const TEMPLATES: Templates = {
       {
         id: "2", label: "Products", href: "/products", type: "mega",
         columns: [
-          { heading: "By Product", links: [{ label: "Product A", href: "/products/a", desc: "Core platform" }, { label: "Product B", href: "/products/b", desc: "Advanced suite" }] },
-          { heading: "Resources", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features" }, { label: "Docs", href: "/docs", desc: "Technical guides" }] },
+          { heading: "By Product", links: [{ label: "Product A", href: "/products/a", desc: "Core platform", icon: "🚀" }, { label: "Product B", href: "/products/b", desc: "Advanced suite", icon: "🧩" }] },
+          { heading: "Resources", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features", icon: "⚖️" }, { label: "Docs", href: "/docs", desc: "Technical guides", icon: "📚" }] },
         ],
       },
       {
         id: "3", label: "Solutions", href: "/solutions", type: "mega",
         columns: [
-          { heading: "By Team", links: [{ label: "Engineering", href: "/solutions/eng", desc: "For dev teams" }, { label: "Marketing", href: "/solutions/mkt", desc: "Growth tools" }] },
-          { heading: "By Industry", links: [{ label: "SaaS", href: "/solutions/saas", desc: "B2B companies" }, { label: "E-commerce", href: "/solutions/ecom", desc: "Retail brands" }] },
+          { heading: "By Team", links: [{ label: "Engineering", href: "/solutions/eng", desc: "For dev teams", icon: "🛠️" }, { label: "Marketing", href: "/solutions/mkt", desc: "Growth tools", icon: "📈" }] },
+          { heading: "By Industry", links: [{ label: "SaaS", href: "/solutions/saas", desc: "B2B companies", icon: "☁️" }, { label: "E-commerce", href: "/solutions/ecom", desc: "Retail brands", icon: "🛒" }] },
         ],
       },
       {
@@ -114,7 +114,7 @@ export type NavItem = {
   children?: { label: string; href: string }[];
   columns?: {
     heading: string;
-    links: { label: string; href: string; desc?: string }[];
+    links: { label: string; href: string; desc?: string; icon?: string }[];
   }[];
 };`;
 };
@@ -221,7 +221,10 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
                     onMouseLeave={e => e.currentTarget.style.background = "transparent"}
                   >
                     <span style={{ width: 12 }} />
-                    <span style={{ flex: 1 }}>{link.label}</span>
+                    <span style={{ flex: 1, display: "flex", alignItems: "center", gap: 6 }}>
+                      {link.icon && <span>{link.icon}</span>}
+                      {link.label}
+                    </span>
                     {link.desc && <span style={{ fontSize: 11, color: "#d1d5db" }}>{link.desc}</span>}
                     <span style={{ fontSize: 11, color: "#d1d5db", fontFamily: "monospace" }}>{link.href}</span>
                   </div>

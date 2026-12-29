@@ -28,6 +28,7 @@ export interface MegaMenuLink {
   label: string;
   href: string;
   desc?: string;
+  icon?: string;
 }
 
 export interface MegaMenuColumn {

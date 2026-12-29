@@ -93,12 +93,17 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
           <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
             {mega.columns?.map((col, ci) => (
               <div key={ci}>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-1 flex items-center gap-1.5">
+                  {col.icon && <span>{col.icon}</span>}
                   {col.heading}
                 </div>
+                {col.desc && (
+                  <div className="text-xs text-gray-500 mb-3 leading-snug">{col.desc}</div>
+                )}
                 {col.links.map((link, li) => (
                   <div key={li} className="mb-2.5 cursor-pointer group">
-                    <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors">
+                    <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors flex items-center gap-1.5">
+                      {link.icon && <span>{link.icon}</span>}
                       {link.label}
                     </div>
                     {link.desc && (

@@ -88,6 +88,7 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
               <InlineField label="Label" value={link.label} onChange={v => updateLink(ci, li, "label", v)} placeholder="Link label" />
               <InlineField label="URL" value={link.href} onChange={v => updateLink(ci, li, "href", v)} placeholder="/path" />
               <InlineField label="Description" value={link.desc || ""} onChange={v => updateLink(ci, li, "desc", v)} placeholder="Short description (optional)" />
+              <InlineField label="Icon" value={link.icon || ""} onChange={v => updateLink(ci, li, "icon", v)} placeholder="Emoji or icon (optional)" />
             </div>
           ))}
 
