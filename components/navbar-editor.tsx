@@ -89,7 +89,7 @@ const stripIds = (items: NavItem[]): ExportedNavItem[] => {
       const rest = omit(item, ['id']);
       return {
         ...rest,
-        children: item.children.map(c => omit(c, ['id']))
+        children: (item.children ?? []).map(c => omit(c, ['id']))
       };
     }
     return omit(item, ['id']);
@@ -247,8 +247,20 @@ function EditPanel({ items, setItems }: EditPanelProps) {
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<"above" | "below" | null>(null);
 
-  const updateItem = (id: string, field: keyof NavItem, value: NavItem[keyof NavItem]) => {
-    setItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  const changeItemType = (id: string, newType: string) => {
+    setItems(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta ? { isCta: true as const } : {}) };
+      if (newType === "dropdown") {
+        const children = "children" in item && item.children ? item.children : [{ id: `${id}-1`, label: "New Link", href: "/new-link" }];
+        return { ...base, type: "dropdown" as const, children };
+      }
+      if (newType === "mega") {
+        const columns = "columns" in item && item.columns ? item.columns : [{ heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }];
+        return { ...base, type: "mega" as const, columns };
+      }
+      return { ...base, type: "link" as const };
+    }));
   };
   const updateItemFull = (updated: NavItem) => {
     setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
@@ -352,7 +364,7 @@ function EditPanel({ items, setItems }: EditPanelProps) {
 
                 <select
                   value={item.type}
-                  onChange={e => updateItem(item.id, "type", e.target.value)}
+                  onChange={e => changeItemType(item.id, e.target.value)}
                   style={{ fontSize: 11, border: "1px solid #e5e7eb", borderRadius: 5, padding: "3px 6px", color: "#6b7280", background: "#fff" }}
                 >
                   <option value="link">Link</option>
