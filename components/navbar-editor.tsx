@@ -856,7 +856,14 @@ export default function NavbarEditor() {
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const selectedItem = items.find(i => i.id === selectedId) ?? null;
+
+  const handleSelectItem = (id: string | null) => {
+    setSelectedId(id);
+    if (isMobile && id) setMobileNavOpen(false);
+  };
 
   const updateItemFull = (updated: NavItem) => {
     setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
@@ -937,6 +944,42 @@ export default function NavbarEditor() {
         flexShrink: 0,
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {isMobile && (
+            <div style={{ position: "relative" }}>
+              <button
+                onClick={() => setHamburgerOpen(o => !o)}
+                aria-label="Open menu"
+                style={{ background: "#2d2d4e", border: "none", borderRadius: 6, color: "#fff", width: 32, height: 32, fontSize: 15, cursor: "pointer", lineHeight: 1 }}
+              >
+                ☰
+              </button>
+              {hamburgerOpen && (
+                <div style={{ position: "absolute", top: 38, left: 0, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, boxShadow: "0 8px 30px rgba(0,0,0,0.15)", zIndex: 80, minWidth: 150, padding: 6 }}>
+                  {[["edit", "⊕ Items"], ["settings", "⚙ Settings"]].map(([id, label]) => (
+                    <button
+                      key={id}
+                      onClick={() => { setSidePanel(id); setMobileNavOpen(true); setHamburgerOpen(false); }}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        textAlign: "left",
+                        background: sidePanel === id ? "#f5f3ff" : "transparent",
+                        border: "none",
+                        borderRadius: 6,
+                        padding: "8px 10px",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "#1a1a2e",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: "-0.3px" }}>
             nav<span style={{ color: "#818cf8" }}>cms</span>
           </span>
@@ -992,18 +1035,56 @@ export default function NavbarEditor() {
 
       {/* Main Layout */}
       <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden", position: "relative" }}>
-        {/* Left Sidebar */}
+        {/* Backdrop for the mobile nav drawer */}
+        {isMobile && mobileNavOpen && (
+          <div
+            onClick={() => setMobileNavOpen(false)}
+            style={{ position: "fixed", inset: 0, background: "rgba(15,15,30,0.4)", zIndex: 55 }}
+          />
+        )}
+
+        {/* Left Sidebar — in-flow on desktop, overlay drawer on mobile */}
         <div style={{
           width: isMobile ? "100%" : sidebarWidth,
           maxHeight: isMobile ? "50vh" : "none",
           background: "#fff",
           borderRight: isMobile ? "none" : "1px solid #e5e7eb",
           borderBottom: isMobile ? "1px solid #e5e7eb" : "none",
-          display: "flex",
+          display: isMobile && !mobileNavOpen ? "none" : "flex",
           flexDirection: "column",
           flexShrink: 0,
           boxSizing: "border-box",
+          ...(isMobile && mobileNavOpen ? {
+            position: "fixed",
+            top: 0,
+            left: 0,
+            bottom: 0,
+            width: "min(320px, 85vw)",
+            maxHeight: "none",
+            zIndex: 60,
+            boxShadow: "8px 0 30px rgba(0,0,0,0.18)",
+          } : {}),
         }}>
+          {isMobile && mobileNavOpen && (
+            <button
+              onClick={() => setMobileNavOpen(false)}
+              style={{
+                alignSelf: "flex-end",
+                margin: "10px 10px 0 0",
+                background: "#f4f4f8",
+                border: "none",
+                borderRadius: 6,
+                width: 28,
+                height: 28,
+                cursor: "pointer",
+                color: "#6b7280",
+                fontSize: 13,
+                lineHeight: 1,
+              }}
+            >
+              ✕
+            </button>
+          )}
           {/* Sidebar Tabs */}
           <div style={{
             display: "flex",
@@ -1038,7 +1119,7 @@ export default function NavbarEditor() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
                   Nav Items
                 </div>
-                <EditPanel items={items} setItems={setItems} template={selectedTemplate} selectedId={selectedId} onSelectItem={setSelectedId} />
+                <EditPanel items={items} setItems={setItems} template={selectedTemplate} selectedId={selectedId} onSelectItem={handleSelectItem} />
               </>
             ) : (
               <DesignSettingsPanel />
@@ -1133,7 +1214,7 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={setSelectedId} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} />
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
@@ -1211,7 +1292,7 @@ export default function NavbarEditor() {
           <div
             style={{
               ...(isMobile
-                ? { position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 100%)", zIndex: 50, boxShadow: "-8px 0 30px rgba(0,0,0,0.12)" }
+                ? { position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 100%)", zIndex: 70, boxShadow: "-8px 0 30px rgba(0,0,0,0.12)" }
                 : { width: 300, flexShrink: 0, borderLeft: "1px solid #e5e7eb", boxShadow: "-4px 0 20px rgba(0,0,0,0.04)" }),
               background: "#fff",
               overflowY: "auto",
