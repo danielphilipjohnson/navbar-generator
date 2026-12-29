@@ -131,6 +131,7 @@ const generateNavCode = (items: NavItem[], appearance: AppearanceSettings) => {
     appearance.paddingY ? pxToTailwind(appearance.paddingY, "py") : null,
     appearance.margin ? pxToTailwind(appearance.margin, "m") : null,
   ].filter(Boolean).join(" ");
+  const appearanceJson = JSON.stringify(appearance, null, 2);
   return `/**
  * Navigation Configuration
  * Copy this into your Next.js project.
@@ -138,6 +139,8 @@ const generateNavCode = (items: NavItem[], appearance: AppearanceSettings) => {
  */
 
 export const navContainerClass = "${navClass}";
+
+export const navAppearance = ${appearanceJson};
 
 export const navItems = ${itemsJson};
 
@@ -541,75 +544,74 @@ const THEME_PRESETS = [
 type SettingField = {
   label: string;
   type: "text" | "number" | "color" | "select" | "toggle";
-  value?: string;
+  appearanceKey: keyof AppearanceSettings;
   options?: string[];
   placeholder?: string;
-  appearanceKey?: keyof AppearanceSettings;
 };
 
 const DESIGN_CATEGORIES: { id: string; label: string; icon: string; fields: SettingField[] }[] = [
   {
     id: "typography", label: "Typography", icon: "🔤",
     fields: [
-      { label: "Font family", type: "select", value: "Inter", options: ["Inter", "Sora", "DM Sans", "System UI", "Georgia", "JetBrains Mono"] },
-      { label: "Font size", type: "number", value: "14" },
-      { label: "Font weight", type: "select", value: "500", options: ["400", "500", "600", "700", "800"] },
-      { label: "Line height", type: "number", value: "1.5" },
+      { label: "Font family", type: "select", appearanceKey: "fontFamily", options: ["Inter", "Sora", "DM Sans", "System UI", "Georgia", "JetBrains Mono"] },
+      { label: "Font size", type: "number", appearanceKey: "fontSize" },
+      { label: "Font weight", type: "select", appearanceKey: "fontWeight", options: ["400", "500", "600", "700", "800"] },
+      { label: "Line height", type: "number", appearanceKey: "lineHeight" },
     ],
   },
   {
     id: "colours", label: "Colours", icon: "🎨",
     fields: [
-      { label: "Background", type: "color", value: "#ffffff" },
-      { label: "Text", type: "color", value: "#1a1a2e" },
-      { label: "Hover background", type: "color", value: "#f5f3ff" },
-      { label: "Active background", type: "color", value: "#eef2ff" },
-      { label: "Border", type: "color", value: "#e5e7eb" },
+      { label: "Background", type: "color", appearanceKey: "bgColor" },
+      { label: "Text", type: "color", appearanceKey: "textColor" },
+      { label: "Hover background", type: "color", appearanceKey: "hoverBg" },
+      { label: "Active background", type: "color", appearanceKey: "activeBg" },
+      { label: "Border", type: "color", appearanceKey: "borderColor" },
     ],
   },
   {
     id: "dimensions", label: "Dimensions", icon: "📏",
     fields: [
-      { label: "Navbar height", type: "number", value: "64", appearanceKey: "height" },
-      { label: "Menu width", type: "number", value: "280" },
-      { label: "Navbar padding", type: "number", value: "32", appearanceKey: "padding" },
+      { label: "Navbar height", type: "number", appearanceKey: "height" },
+      { label: "Menu width", type: "number", appearanceKey: "menuWidth" },
+      { label: "Navbar padding", type: "number", appearanceKey: "padding" },
     ],
   },
   {
     id: "positioning", label: "Positioning", icon: "↔️",
     fields: [
-      { label: "Menu alignment", type: "select", value: "Aligned to item", options: ["Left", "Centred", "Full-width", "Aligned to item"] },
+      { label: "Menu alignment", type: "select", appearanceKey: "menuAlignment", options: ["Left", "Centred", "Full-width", "Aligned to item"] },
     ],
   },
   {
     id: "borders", label: "Borders", icon: "⬜",
     fields: [
-      { label: "Radius", type: "number", value: "12" },
-      { label: "Width", type: "number", value: "1" },
-      { label: "Colour", type: "color", value: "#e5e7eb" },
+      { label: "Radius", type: "number", appearanceKey: "borderRadius" },
+      { label: "Width", type: "number", appearanceKey: "borderWidth" },
+      { label: "Colour", type: "color", appearanceKey: "borderColor" },
     ],
   },
   {
     id: "shadows", label: "Shadows", icon: "🌑",
     fields: [
-      { label: "Menu shadow", type: "toggle", value: "On" },
-      { label: "Intensity", type: "select", value: "Medium", options: ["None", "Light", "Medium", "Strong"] },
-      { label: "Blur", type: "number", value: "30" },
+      { label: "Menu shadow", type: "toggle", appearanceKey: "menuShadow" },
+      { label: "Intensity", type: "select", appearanceKey: "shadowIntensity", options: ["None", "Light", "Medium", "Strong"] },
+      { label: "Blur", type: "number", appearanceKey: "shadowBlur" },
     ],
   },
   {
     id: "animation", label: "Animation", icon: "✨",
     fields: [
-      { label: "Effect", type: "select", value: "Fade", options: ["Fade", "Slide", "Scale", "None"] },
-      { label: "Duration (ms)", type: "number", value: "150" },
+      { label: "Effect", type: "select", appearanceKey: "animationEffect", options: ["Fade", "Slide", "Scale", "None"] },
+      { label: "Duration (ms)", type: "number", appearanceKey: "animationDuration" },
     ],
   },
   {
     id: "behaviour", label: "Behaviour", icon: "🖱️",
     fields: [
-      { label: "Open on", type: "select", value: "Click", options: ["Hover", "Click"] },
-      { label: "Open delay (ms)", type: "number", value: "0" },
-      { label: "Close behaviour", type: "select", value: "On mouse leave", options: ["On mouse leave", "On outside click", "On item click"] },
+      { label: "Open on", type: "select", appearanceKey: "openOn", options: ["Hover", "Click"] },
+      { label: "Open delay (ms)", type: "number", appearanceKey: "openDelay" },
+      { label: "Close behaviour", type: "select", appearanceKey: "closeBehaviour", options: ["On mouse leave", "On outside click", "On item click"] },
     ],
   },
 ];
@@ -708,62 +710,73 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
   const sections = GROUP_ORDER.map(group => ({ group, items: allIds.filter(id => CATEGORY_META[id].group === group) }));
   const active = DESIGN_CATEGORIES.find(c => c.id === openId);
 
-  const renderField = (field: SettingField) => (
-    <div key={field.label} style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-        {field.label}
-      </label>
-      {field.type === "color" ? (
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input
-            type="color"
-            defaultValue={field.value}
-            style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
-          />
-          <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{field.value}</span>
-        </div>
-      ) : field.type === "select" ? (
-        <select defaultValue={field.value} style={inputStyle}>
-          {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
-        </select>
-      ) : field.type === "toggle" ? (
-        <button style={{
-          ...inputStyle,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          cursor: "pointer",
-          fontWeight: 600,
-          color: "#6366f1",
-        }}>
-          {field.value}
-          <span style={{
-            width: 32, height: 18, borderRadius: 10, background: "#6366f1",
-            position: "relative", display: "inline-block",
-          }}>
+  const renderField = (field: SettingField) => {
+    const raw = appearance[field.appearanceKey];
+    const strVal = String(raw);
+    const setVal = (v: string | number | boolean) => onAppearanceField(field.appearanceKey, v as never);
+
+    return (
+      <div key={field.label} style={{ marginBottom: 14 }}>
+        <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+          {field.label}
+        </label>
+        {field.type === "color" ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              type="color"
+              value={strVal}
+              onChange={e => setVal(e.target.value)}
+              style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
+            />
+            <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{strVal}</span>
+          </div>
+        ) : field.type === "select" ? (
+          <select value={strVal} onChange={e => setVal(e.target.value)} style={inputStyle}>
+            {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        ) : field.type === "toggle" ? (
+          <button
+            onClick={() => setVal(!(raw as boolean))}
+            style={{
+              ...inputStyle,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              cursor: "pointer",
+              fontWeight: 600,
+              color: raw ? "#6366f1" : "#374151",
+            }}
+          >
+            {raw ? "On" : "Off"}
             <span style={{
-              position: "absolute", top: 2, right: 2, width: 14, height: 14,
-              borderRadius: "50%", background: "#fff",
-            }} />
-          </span>
-        </button>
-      ) : (
-        <input
-          type={field.type === "number" ? "number" : "text"}
-          {...(field.appearanceKey
-            ? {
-                value: String(appearance[field.appearanceKey]),
-                onChange: e => {
-                  const n = parseFloat(e.target.value);
-                  if (Number.isFinite(n) && n >= 0) onAppearanceField(field.appearanceKey!, n);
-                },
+              width: 32, height: 18, borderRadius: 10, background: raw ? "#6366f1" : "#d1d5db",
+              position: "relative", display: "inline-block", transition: "background 0.15s",
+            }}>
+              <span style={{
+                position: "absolute", top: 2, left: raw ? 16 : 2, width: 14, height: 14,
+                borderRadius: "50%", background: "#fff", transition: "left 0.15s",
+              }} />
+            </span>
+          </button>
+        ) : (
+          <input
+            type={field.type === "number" ? "number" : "text"}
+            value={strVal}
+            onChange={e => {
+              if (field.type === "number") {
+                const n = parseFloat(e.target.value);
+                if (Number.isFinite(n) && n >= 0) setVal(n);
+              } else {
+                setVal(e.target.value);
               }
-            : { defaultValue: field.value, placeholder: field.placeholder })}
-          style={inputStyle}
-        />
-      )}
-    </div>
-  );
+            }}
+            placeholder={field.placeholder}
+            style={inputStyle}
+          />
+        )}
+      </div>
+    );
+  };
 
   const openContent = openId === "themes" ? (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>

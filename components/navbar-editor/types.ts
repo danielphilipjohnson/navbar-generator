@@ -95,12 +95,32 @@ export type UnitType = "px" | "rem" | "em" | "%";
 export interface AppearanceSettings {
   logo: string;
   brandColor: string;
+  fontFamily: string;
   fontSize: number;
+  fontWeight: string;
+  lineHeight: number;
+  bgColor: string;
+  textColor: string;
+  hoverBg: string;
+  activeBg: string;
+  borderColor: string;
   height: number;
+  menuWidth: number;
   unit: UnitType;
   padding: number;
   paddingY: number;
   margin: number;
+  menuAlignment: string;
+  borderRadius: number;
+  borderWidth: number;
+  menuShadow: boolean;
+  shadowIntensity: string;
+  shadowBlur: number;
+  animationEffect: string;
+  animationDuration: number;
+  openOn: string;
+  openDelay: number;
+  closeBehaviour: string;
 }
 
 // Component Prop Interfaces
