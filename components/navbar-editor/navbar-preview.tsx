@@ -30,8 +30,8 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   return (
     <div ref={rootRef} className="relative font-sans">
       <nav
-        className="bg-white border-b border-gray-200 px-4 sm:px-8 flex items-center justify-between relative z-10"
-        style={{ height: navHeight }}
+        className="bg-white border-b border-gray-200 flex items-center justify-between relative z-10"
+        style={{ height: navHeight, paddingLeft: appearance.padding, paddingRight: appearance.padding }}
       >
         <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
           {logoBase}

@@ -115,13 +115,24 @@ const stripIds = (items: NavItem[]): ExportedNavItem[] => {
   }) as ExportedNavItem[];
 };
 
-const generateNavCode = (items: NavItem[]) => {
+const TAILWIND_SPACING = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96];
+
+const pxToTailwind = (px: number, axis: "p" | "px" | "py" = "p") => {
+  const match = TAILWIND_SPACING.find(v => v === px);
+  return match !== undefined ? `${axis}-${match}` : `${axis}-[${px}px]`;
+};
+
+const generateNavCode = (items: NavItem[], appearance: AppearanceSettings) => {
   const cleanItems = stripIds(items);
   const itemsJson = JSON.stringify(cleanItems, null, 2);
+  const navClass = pxToTailwind(appearance.padding, "px");
   return `/**
  * Navigation Configuration
  * Copy this into your Next.js project.
+ * Navbar spacing uses Tailwind classes: nav container gets "${navClass}".
  */
+
+export const navContainerClass = "${navClass}";
 
 export const navItems = ${itemsJson};
 
@@ -537,6 +548,7 @@ type SettingField = {
   value?: string;
   options?: string[];
   placeholder?: string;
+  appearanceKey?: keyof AppearanceSettings;
 };
 
 const DESIGN_CATEGORIES: { id: string; label: string; icon: string; fields: SettingField[] }[] = [
@@ -562,9 +574,9 @@ const DESIGN_CATEGORIES: { id: string; label: string; icon: string; fields: Sett
   {
     id: "dimensions", label: "Dimensions", icon: "📏",
     fields: [
-      { label: "Navbar height", type: "number", value: "64" },
+      { label: "Navbar height", type: "number", value: "64", appearanceKey: "height" },
       { label: "Menu width", type: "number", value: "280" },
-      { label: "Padding", type: "number", value: "16" },
+      { label: "Navbar padding", type: "number", value: "32", appearanceKey: "padding" },
     ],
   },
   {
@@ -618,7 +630,10 @@ const inputStyle: React.CSSProperties = {
   background: "#fff",
 };
 
-function DesignSettingsPanel() {
+function DesignSettingsPanel({ appearance, onAppearanceField }: {
+  appearance: AppearanceSettings;
+  onAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
+}) {
   const [category, setCategory] = useState("themes");
   const [preset, setPreset] = useState("Modern SaaS");
   const active = DESIGN_CATEGORIES.find(c => c.id === category);
@@ -733,8 +748,15 @@ function DesignSettingsPanel() {
             ) : (
               <input
                 type={field.type === "number" ? "number" : "text"}
-                defaultValue={field.value}
-                placeholder={field.placeholder}
+                {...(field.appearanceKey
+                  ? {
+                      value: String(appearance[field.appearanceKey]),
+                      onChange: e => {
+                        const n = parseFloat(e.target.value);
+                        if (Number.isFinite(n) && n >= 0) onAppearanceField(field.appearanceKey!, n);
+                      },
+                    }
+                  : { defaultValue: field.value, placeholder: field.placeholder })}
                 style={inputStyle}
               />
             )}
@@ -969,13 +991,17 @@ export default function NavbarEditor() {
       return { ...base, type: "link" as const };
     }));
   };
-  const [appearance] = useState<AppearanceSettings>({
+  const [appearance, setAppearance] = useState<AppearanceSettings>({
     logo: "acme.",
     brandColor: "#6366f1",
     fontSize: 14,
     height: 64,
     unit: "px",
+    padding: 32,
   });
+
+  const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
+    setAppearance(prev => ({ ...prev, [key]: value }));
 
   const isMobile = useMediaQuery("(max-width: 860px)");
   const [sidebarWidth, setSidebarWidth] = useState(280);
@@ -1208,7 +1234,7 @@ export default function NavbarEditor() {
                 <EditPanel items={items} setItems={setItems} template={selectedTemplate} selectedId={selectedId} onSelectItem={handleSelectItem} />
               </>
             ) : (
-              <DesignSettingsPanel />
+              <DesignSettingsPanel appearance={appearance} onAppearanceField={setAppearanceField} />
             )}
           </div>
         </div>
@@ -1433,7 +1459,7 @@ export default function NavbarEditor() {
       <CodePreviewSheet
         open={showCodeSheet}
         onOpenChange={setShowCodeSheet}
-        code={generateNavCode(items)}
+        code={generateNavCode(items, appearance)}
         items={stripIds(items)}
       />
     </div>
