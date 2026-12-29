@@ -771,6 +771,8 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [preset, setPreset] = useState("Modern SaaS");
+  const [importFormat, setImportFormat] = useState("v4");
+  const [importText, setImportText] = useState("");
   const allIds = ["themes", ...DESIGN_CATEGORIES.map(c => c.id), "accessibility", "customcss"];
   const sections = GROUP_ORDER.map(group => ({ group, items: allIds.filter(id => CATEGORY_META[id].group === group) }));
   const active = DESIGN_CATEGORIES.find(c => c.id === openId);
@@ -833,39 +835,109 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
   );
 
   const openContent = openId === "themes" ? (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-      {THEME_PRESETS.map(p => (
-        <button
-          key={p.name}
-          onClick={() => setPreset(p.name)}
+    <div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 }}>
+        {THEME_PRESETS.map(p => (
+          <button
+            key={p.name}
+            onClick={() => setPreset(p.name)}
+            style={{
+              textAlign: "left",
+              cursor: "pointer",
+              border: "2px solid",
+              borderColor: preset === p.name ? p.accent : "#e5e7eb",
+              borderRadius: 10,
+              padding: 8,
+              background: "#fff",
+            }}
+          >
+            <div style={{
+              height: 30,
+              borderRadius: 6,
+              background: p.bg,
+              border: "1px solid #e5e7eb",
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "0 7px",
+              marginBottom: 6,
+            }}>
+              <div style={{ width: 22, height: 7, borderRadius: 4, background: p.accent }} />
+              <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+              <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Import design system (presentational for now) */}
+      <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", marginBottom: 2 }}>Import design system</div>
+      <div style={{ fontSize: 12, color: "#9ca3af", marginBottom: 10 }}>Use your existing website&apos;s design tokens.</div>
+      {([
+        ["v4", "Tailwind CSS v4 — CSS theme", true],
+        ["v3", "Tailwind CSS v3 — configuration", false],
+        ["cssvars", "CSS custom properties", false],
+        ["tokens", "Design tokens JSON", false],
+      ] as const).map(([id, label, enabled]) => (
+        <label
+          key={id}
           style={{
-            textAlign: "left",
-            cursor: "pointer",
-            border: "2px solid",
-            borderColor: preset === p.name ? p.accent : "#e5e7eb",
-            borderRadius: 10,
-            padding: 8,
-            background: "#fff",
-          }}
-        >
-          <div style={{
-            height: 30,
-            borderRadius: 6,
-            background: p.bg,
-            border: "1px solid #e5e7eb",
             display: "flex",
             alignItems: "center",
-            gap: 5,
-            padding: "0 7px",
-            marginBottom: 6,
-          }}>
-            <div style={{ width: 22, height: 7, borderRadius: 4, background: p.accent }} />
-            <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
-            <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
-          </div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
-        </button>
+            gap: 8,
+            padding: "4px 0",
+            fontSize: 13,
+            fontWeight: 500,
+            color: enabled ? "#1a1a2e" : "#d1d5db",
+            cursor: enabled ? "pointer" : "not-allowed",
+          }}
+        >
+          <input
+            type="radio"
+            name="import-format"
+            checked={importFormat === id}
+            disabled={!enabled}
+            onChange={() => enabled && setImportFormat(id)}
+            style={{ accentColor: "#6366f1", cursor: enabled ? "pointer" : "not-allowed" }}
+          />
+          {label}
+        </label>
       ))}
+
+      <div style={{
+        marginTop: 12,
+        border: "1px dashed #d1d5db",
+        borderRadius: 10,
+        padding: "18px 12px",
+        textAlign: "center",
+        color: "#6b7280",
+      }}>
+        <div style={{ fontSize: 18, marginBottom: 4 }}>⬆</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Import theme file</div>
+        <div style={{ fontSize: 11, color: "#9ca3af" }}>app.css, globals.css, theme.css</div>
+      </div>
+
+      <div style={{ fontSize: 12, color: "#9ca3af", margin: "12px 0 6px" }}>Or paste your configuration</div>
+      <textarea
+        value={importText}
+        onChange={e => setImportText(e.target.value)}
+        placeholder={"@theme {\n  --color-brand: #6366f1;\n}"}
+        rows={4}
+        style={{
+          width: "100%",
+          boxSizing: "border-box",
+          padding: "8px 10px",
+          border: "1px solid #e5e7eb",
+          borderRadius: 8,
+          fontFamily: "monospace",
+          fontSize: 12,
+          color: "#374151",
+          outline: "none",
+          resize: "vertical",
+          background: "#fff",
+        }}
+      />
     </div>
   ) : active ? (
     <>
