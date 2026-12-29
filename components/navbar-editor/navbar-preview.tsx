@@ -2,7 +2,7 @@ import type * as React from "react";
 import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, interactionMode }: NavbarPreviewProps) {
   const { logo, brandColor, fontSize, height, unit } = appearance;
   const sized = `${fontSize}${unit}`;
   const navHeight = `${height}${unit}`;
@@ -42,7 +42,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               )}
               {item.isCta && item.type === "link" ? (
                 <button
-                  onClick={() => onSelectItem?.(item.id)}
+                  onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
                   style={{ backgroundColor: brandColor, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
@@ -50,7 +50,10 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 </button>
               ) : (
                 <button
-                  onClick={(e) => { toggleMenu(e, item.id); onSelectItem?.(item.id); }}
+                  onClick={(e) => {
+                    if (interactionMode === "preview") toggleMenu(e, item.id);
+                    else onSelectItem?.(item.id);
+                  }}
                   className={`border-none rounded-md px-[14px] py-2 font-medium cursor-pointer flex items-center gap-1 transition-colors ${
                     activeMenu === item.id
                       ? "bg-indigo-50 text-gray-900"
