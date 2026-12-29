@@ -15,7 +15,7 @@ import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
-import { editorReducer, createInitialState, actions, selectSelectedItem } from "./navbar-editor/store";
+import { historyReducer, initHistory, createInitialState, actions, historyActions, selectSelectedItem, canUndo, canRedo } from "./navbar-editor/store";
 
 const TEMPLATES: Templates = {
   simple: {
@@ -1241,7 +1241,8 @@ function TemplatesPanel({ selectedTemplate, onSelect }: { selectedTemplate: stri
 }
 
 export default function NavbarEditor() {
-  const [state, dispatch] = useReducer(editorReducer, TEMPLATES.mega.items, createInitialState);
+  const [history, dispatch] = useReducer(historyReducer, TEMPLATES.mega.items, (items) => initHistory(createInitialState(items)));
+  const state = history.present;
   const { items, appearance, selectedId, selectedTemplate, view, sidePanel, interactionMode, device } = state;
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [showCodeSheet, setShowCodeSheet] = useState(false);
@@ -1269,6 +1270,21 @@ export default function NavbarEditor() {
       document.getElementById(`nav-row-${selectedId}`)?.scrollIntoView({ block: "nearest" });
     }
   }, [selectedId]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) dispatch(historyActions.redo());
+        else dispatch(historyActions.undo());
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "y") {
+        e.preventDefault();
+        dispatch(historyActions.redo());
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const updateItemFull = (updated: NavItem) => {
     dispatch(actions.updateItem(updated));
@@ -1378,22 +1394,58 @@ export default function NavbarEditor() {
           )}
         </div>
 
-        <button
-          onClick={() => setShowCodeSheet(true)}
-          style={{
-            background: "#6366f1",
-            color: "#fff",
-            border: "none",
-            borderRadius: 7,
-            padding: "6px 16px",
-            fontSize: 13,
-            fontWeight: 700,
-            cursor: "pointer",
-            letterSpacing: "0.02em",
-          }}
-        >
-          Export Code ↗
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <button
+            onClick={() => dispatch(historyActions.undo())}
+            disabled={!canUndo(history)}
+            title="Undo (Ctrl+Z)"
+            style={{
+              background: "#2d2d4e",
+              color: canUndo(history) ? "#fff" : "#4b5563",
+              border: "none",
+              borderRadius: 7,
+              width: 32,
+              height: 30,
+              fontSize: 14,
+              cursor: canUndo(history) ? "pointer" : "default",
+            }}
+          >
+            ↶
+          </button>
+          <button
+            onClick={() => dispatch(historyActions.redo())}
+            disabled={!canRedo(history)}
+            title="Redo (Ctrl+Shift+Z)"
+            style={{
+              background: "#2d2d4e",
+              color: canRedo(history) ? "#fff" : "#4b5563",
+              border: "none",
+              borderRadius: 7,
+              width: 32,
+              height: 30,
+              fontSize: 14,
+              cursor: canRedo(history) ? "pointer" : "default",
+            }}
+          >
+            ↷
+          </button>
+          <button
+            onClick={() => setShowCodeSheet(true)}
+            style={{
+              background: "#6366f1",
+              color: "#fff",
+              border: "none",
+              borderRadius: 7,
+              padding: "6px 16px",
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: "pointer",
+              letterSpacing: "0.02em",
+            }}
+          >
+            Export Code ↗
+          </button>
+        </div>
       </div>
 
       {/* Main Layout */}

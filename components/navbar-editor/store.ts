@@ -249,3 +249,78 @@ export function isDropdownItem(item: NavItem): item is DropdownNavItem {
 export function isMegaItem(item: NavItem): item is MegaNavItem {
   return item.type === "mega";
 }
+
+// ── Undo / Redo history ──────────────────────────────────────
+
+const UNDOABLE_ACTIONS = new Set<EditorAction["type"]>([
+  "SET_ITEMS",
+  "ADD_ITEM",
+  "UPDATE_ITEM",
+  "DELETE_ITEM",
+  "REORDER_ITEMS",
+  "CHANGE_ITEM_TYPE",
+  "SET_APPEARANCE_FIELD",
+  "SET_APPEARANCE",
+  "LOAD_TEMPLATE",
+]);
+
+const HISTORY_LIMIT = 100;
+
+export interface HistoryState {
+  past: ProjectState[];
+  present: ProjectState;
+  future: ProjectState[];
+}
+
+export type HistoryAction = EditorAction | { type: "UNDO" } | { type: "REDO" };
+
+export function initHistory(initial: ProjectState): HistoryState {
+  return { past: [], present: initial, future: [] };
+}
+
+export function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
+  if (action.type === "UNDO") {
+    if (state.past.length === 0) return state;
+    const previous = state.past[state.past.length - 1];
+    return {
+      past: state.past.slice(0, -1),
+      present: previous,
+      future: [state.present, ...state.future].slice(0, HISTORY_LIMIT),
+    };
+  }
+  if (action.type === "REDO") {
+    if (state.future.length === 0) return state;
+    const next = state.future[0];
+    return {
+      past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+      present: next,
+      future: state.future.slice(1),
+    };
+  }
+
+  const nextPresent = editorReducer(state.present, action);
+  if (nextPresent === state.present) return state;
+
+  if (!UNDOABLE_ACTIONS.has(action.type)) {
+    return { ...state, present: nextPresent };
+  }
+
+  return {
+    past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+    present: nextPresent,
+    future: [],
+  };
+}
+
+export function canUndo(state: HistoryState): boolean {
+  return state.past.length > 0;
+}
+
+export function canRedo(state: HistoryState): boolean {
+  return state.future.length > 0;
+}
+
+export const historyActions = {
+  undo: (): HistoryAction => ({ type: "UNDO" }),
+  redo: (): HistoryAction => ({ type: "REDO" }),
+};
