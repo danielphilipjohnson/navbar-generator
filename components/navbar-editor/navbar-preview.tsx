@@ -1,8 +1,12 @@
 import type * as React from "react";
 import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
+import { resolveTokenValue } from "@/lib/design-tokens";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop" }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings }: NavbarPreviewProps) {
+  const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || "#ffffff";
+  const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
+  const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || "#1a1a2e";
   const visibleItems = items.filter(it => {
     if (device === "mobile") return it.visibleOnMobile !== false;
     if (device === "tablet") return it.visibleOnTablet !== false;
@@ -30,8 +34,9 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   return (
     <div ref={rootRef} className="relative font-sans">
       <nav
-        className="bg-white border-b border-gray-200 flex items-center justify-between relative z-10"
+        className="border-b border-gray-200 flex items-center justify-between relative z-10"
         style={{
+          background: navBg,
           height: navHeight,
           padding: `${appearance.paddingY}px ${appearance.padding}px`,
           margin: appearance.margin ? `${appearance.margin}px` : 0,
@@ -70,7 +75,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 <button
                   onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: brandColor, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  style={{ backgroundColor: ctaBg, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                 </button>
@@ -85,7 +90,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                       ? "bg-indigo-50 text-gray-900"
                       : "bg-transparent text-gray-900 hover:bg-gray-50"
                   }`}
-                  style={{ fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  style={{ fontSize: sized, color: linkColor, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                   {(item.type === "dropdown" || item.type === "mega") && (
