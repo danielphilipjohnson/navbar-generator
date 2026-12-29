@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { useRef, useState } from "react";
-import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
+import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
 
 export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop" }: NavbarPreviewProps) {
   const visibleItems = items.filter(it => {
@@ -37,12 +37,16 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
           margin: appearance.margin ? `${appearance.margin}px` : 0,
         }}
       >
-        <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
-          {logoBase}
-          {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
-        </div>
-        <div className="flex items-center gap-4 overflow-x-auto">
-          {visibleItems.map((item) => (
+        {(() => {
+          const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
+          const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
+          const logoEl = (
+            <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
+              {logoBase}
+              {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
+            </div>
+          );
+          const renderItem = (item: NavItem) => (
             <div key={item.id} className="contents">
             {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
               <button
@@ -92,8 +96,29 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
 
             </div>
             </div>
-          ))}
-        </div>
+          );
+          const linksRow = (list: NavItem[], style: React.CSSProperties = {}) => (
+            <div className="flex items-center gap-4 overflow-x-auto" style={style}>{list.map(renderItem)}</div>
+          );
+          const ctas = <>{ctaItems.map(renderItem)}</>;
+          switch (appearance.layout) {
+            case "logo-left-links-centre":
+              return <>{logoEl}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{linksRow(linkItems)}</div>{ctas}</>;
+            case "logo-left-links-left":
+              return <>{logoEl}{linksRow(linkItems)}<div style={{ flex: 1 }} />{ctas}</>;
+            case "logo-centre-split": {
+              const half = Math.ceil(linkItems.length / 2);
+              return <>
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{linksRow(linkItems.slice(0, half))}</div>
+                {logoEl}
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{linksRow(linkItems.slice(half))}</div>
+                {ctas}
+              </>;
+            }
+            default:
+              return <>{logoEl}<div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div></>;
+          }
+        })()}
       </nav>
 
       {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
