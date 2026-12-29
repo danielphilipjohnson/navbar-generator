@@ -14,6 +14,7 @@ import { useMediaQuery } from "./navbar-editor/use-media-query";
 import { DesignSettingsPanel } from "./navbar-editor/design-settings-panel";
 import { InspectorPanel } from "./navbar-editor/inspector-panel";
 import { TemplatesPanel } from "./navbar-editor/templates-panel";
+import { ProjectsPanel } from "./navbar-editor/projects-panel";
 import type { TokenValue } from "@/lib/design-tokens";
 
 export default function NavbarEditor() {
@@ -359,7 +360,7 @@ export default function NavbarEditor() {
             display: "flex",
             borderBottom: "1px solid #e5e7eb",
           }}>
-            {(["edit", "settings", "templates"] as const).map(panel => (
+            {(["edit", "settings", "templates", "projects"] as const).map(panel => (
               <button
                 key={panel}
                 onClick={() => dispatch(actions.setSidePanel(panel))}
@@ -369,15 +370,15 @@ export default function NavbarEditor() {
                   border: "none",
                   borderBottom: sidePanel === panel ? "2px solid #6366f1" : "2px solid transparent",
                   padding: "12px 0",
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: 700,
                   color: sidePanel === panel ? "#6366f1" : "#9ca3af",
                   cursor: "pointer",
                   textTransform: "uppercase",
-                  letterSpacing: "0.06em",
+                  letterSpacing: "0.04em",
                 }}
               >
-                {panel === "edit" ? "⊕ Items" : panel === "settings" ? "⚙ Settings" : "▦ Templates"}
+                {panel === "edit" ? "⊕ Items" : panel === "settings" ? "⚙ Settings" : panel === "templates" ? "▦ Templates" : "🗂 Projects"}
               </button>
             ))}
           </div>
@@ -399,6 +400,8 @@ export default function NavbarEditor() {
               </>
             ) : sidePanel === "templates" ? (
               <TemplatesPanel selectedTemplate={selectedTemplate} onSelect={loadTemplate} />
+            ) : sidePanel === "projects" ? (
+              <ProjectsPanel currentState={state} onLoadProject={(s) => dispatch(actions.hydrate(s))} />
             ) : (
               <DesignSettingsPanel
                 appearance={appearance}
