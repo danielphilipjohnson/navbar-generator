@@ -15,7 +15,7 @@ import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
-import { historyReducer, initHistory, createInitialState, actions, historyActions, selectSelectedItem, canUndo, canRedo } from "./navbar-editor/store";
+import { historyReducer, initHistory, createInitialState, defaultAppearance, actions, historyActions, selectSelectedItem, canUndo, canRedo } from "./navbar-editor/store";
 import { saveDraft, loadDraft } from "./navbar-editor/autosave";
 import { downloadProject, importProjectFile } from "./navbar-editor/project-io";
 
@@ -1335,6 +1335,14 @@ export default function NavbarEditor() {
   };
 
   const loadTemplate = (key: string) => {
+    if (key === selectedTemplate) return;
+    const currentItemsJson = JSON.stringify(stripIds(items));
+    const templateItemsJson = JSON.stringify(stripIds(TEMPLATES[selectedTemplate].items));
+    const appearanceChanged = JSON.stringify(appearance) !== JSON.stringify({ ...defaultAppearance });
+    if ((currentItemsJson !== templateItemsJson || appearanceChanged) &&
+        !window.confirm(`Switch to "${TEMPLATES[key].name}"? Your current changes will be replaced.`)) {
+      return;
+    }
     dispatch(actions.loadTemplate(key, TEMPLATES[key].items));
     setActiveMenu(null);
   };
