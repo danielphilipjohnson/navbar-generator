@@ -1,5 +1,3 @@
-import type * as React from "react";
-
 export type NavigationType = 'link' | 'dropdown' | 'mega';
 
 export interface BaseNavItem {
@@ -152,10 +150,11 @@ export interface InspectorPanelProps {
 
 export interface EditPanelProps {
   items: NavItem[];
-  setItems: React.Dispatch<React.SetStateAction<NavItem[]>>;
-  template: string;
   selectedId: string | null;
   onSelectItem: (id: string | null) => void;
+  onAddItem: (label: string) => void;
+  onRemoveItem: (id: string) => void;
+  onReorderItems: (dragId: string, targetId: string, position: "above" | "below") => void;
 }
 
 export interface CodePreviewSheetProps {

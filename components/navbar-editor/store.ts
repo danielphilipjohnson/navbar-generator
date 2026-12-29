@@ -1,0 +1,231 @@
+import type {
+  NavItem,
+  AppearanceSettings,
+  DropdownNavItem,
+  MegaNavItem,
+} from "./types";
+
+export const PROJECT_VERSION = 1;
+
+export type ViewMode = "preview" | "structure";
+export type SidePanel = "edit" | "settings" | "templates";
+export type InteractionMode = "edit" | "preview";
+export type Device = "desktop" | "tablet" | "mobile";
+
+export interface ProjectState {
+  version: number;
+  items: NavItem[];
+  appearance: AppearanceSettings;
+  selectedId: string | null;
+  selectedTemplate: string;
+  view: ViewMode;
+  sidePanel: SidePanel;
+  interactionMode: InteractionMode;
+  device: Device;
+}
+
+export const defaultAppearance: AppearanceSettings = {
+  logo: "acme.",
+  brandColor: "#6366f1",
+  fontSize: 14,
+  height: 64,
+  unit: "px",
+  padding: 32,
+  paddingY: 0,
+  margin: 0,
+};
+
+export function createInitialState(items: NavItem[]): ProjectState {
+  return {
+    version: PROJECT_VERSION,
+    items,
+    appearance: { ...defaultAppearance },
+    selectedId: null,
+    selectedTemplate: "mega",
+    view: "preview",
+    sidePanel: "edit",
+    interactionMode: "edit",
+    device: "desktop",
+  };
+}
+
+export type EditorAction =
+  | { type: "SET_ITEMS"; items: NavItem[] }
+  | { type: "ADD_ITEM"; item: NavItem; index?: number }
+  | { type: "UPDATE_ITEM"; item: NavItem }
+  | { type: "DELETE_ITEM"; id: string }
+  | { type: "REORDER_ITEMS"; dragId: string; targetId: string; position: "above" | "below" }
+  | { type: "CHANGE_ITEM_TYPE"; id: string; newType: string }
+  | { type: "SET_APPEARANCE_FIELD"; key: keyof AppearanceSettings; value: AppearanceSettings[keyof AppearanceSettings] }
+  | { type: "SET_APPEARANCE"; appearance: AppearanceSettings }
+  | { type: "SELECT_ITEM"; id: string | null }
+  | { type: "SET_VIEW"; view: ViewMode }
+  | { type: "SET_SIDE_PANEL"; panel: SidePanel }
+  | { type: "SET_INTERACTION_MODE"; mode: InteractionMode }
+  | { type: "SET_DEVICE"; device: Device }
+  | { type: "LOAD_TEMPLATE"; templateKey: string; items: NavItem[] }
+  | { type: "HYDRATE"; state: ProjectState };
+
+export function editorReducer(state: ProjectState, action: EditorAction): ProjectState {
+  switch (action.type) {
+    case "SET_ITEMS":
+      return { ...state, items: action.items };
+
+    case "ADD_ITEM": {
+      const items = [...state.items];
+      if (action.index !== undefined) {
+        items.splice(action.index, 0, action.item);
+      } else {
+        items.push(action.item);
+      }
+      return { ...state, items, selectedId: action.item.id };
+    }
+
+    case "UPDATE_ITEM":
+      return {
+        ...state,
+        items: state.items.map(item => (item.id === action.item.id ? action.item : item)),
+      };
+
+    case "DELETE_ITEM":
+      return {
+        ...state,
+        items: state.items.filter(item => item.id !== action.id),
+        selectedId: state.selectedId === action.id ? null : state.selectedId,
+      };
+
+    case "REORDER_ITEMS": {
+      const arr = [...state.items];
+      const fromIdx = arr.findIndex(i => i.id === action.dragId);
+      const toIdx = arr.findIndex(i => i.id === action.targetId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return state;
+      const [moved] = arr.splice(fromIdx, 1);
+      const insertAt = fromIdx < toIdx
+        ? (action.position === "above" ? toIdx - 1 : toIdx)
+        : (action.position === "above" ? toIdx : toIdx + 1);
+      arr.splice(insertAt, 0, moved);
+      return { ...state, items: arr };
+    }
+
+    case "CHANGE_ITEM_TYPE": {
+      const newType = action.newType;
+      return {
+        ...state,
+        items: state.items.map(item => {
+          if (item.id !== action.id) return item;
+          const base = {
+            id: item.id,
+            label: item.label,
+            href: item.href,
+            ...(item.isCta && newType === "link" ? { isCta: true as const } : {}),
+          };
+          if (newType === "dropdown") {
+            const children =
+              "children" in item && item.children
+                ? item.children
+                : [{ id: `${action.id}-1`, label: "New Link", href: "/new-link" }];
+            return { ...base, type: "dropdown" as const, children };
+          }
+          if (newType === "mega") {
+            const columns =
+              "columns" in item && item.columns
+                ? item.columns
+                : [{ heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }];
+            return { ...base, type: "mega" as const, columns };
+          }
+          return { ...base, type: "link" as const };
+        }),
+      };
+    }
+
+    case "SET_APPEARANCE_FIELD":
+      return {
+        ...state,
+        appearance: { ...state.appearance, [action.key]: action.value },
+      };
+
+    case "SET_APPEARANCE":
+      return { ...state, appearance: action.appearance };
+
+    case "SELECT_ITEM":
+      return { ...state, selectedId: action.id };
+
+    case "SET_VIEW":
+      return { ...state, view: action.view };
+
+    case "SET_SIDE_PANEL":
+      return { ...state, sidePanel: action.panel };
+
+    case "SET_INTERACTION_MODE":
+      return { ...state, interactionMode: action.mode };
+
+    case "SET_DEVICE":
+      return { ...state, device: action.device };
+
+    case "LOAD_TEMPLATE":
+      return {
+        ...state,
+        selectedTemplate: action.templateKey,
+        items: action.items,
+        selectedId: null,
+      };
+
+    case "HYDRATE":
+      return action.state;
+
+    default:
+      return state;
+  }
+}
+
+// ── Selectors ────────────────────────────────────────────────
+
+export function selectSelectedItem(state: ProjectState): NavItem | null {
+  return state.items.find(i => i.id === state.selectedId) ?? null;
+}
+
+export function selectVisibleItems(state: ProjectState): NavItem[] {
+  return state.items.filter(it => {
+    if (state.device === "mobile") return it.visibleOnMobile !== false;
+    if (state.device === "tablet") return it.visibleOnTablet !== false;
+    return true;
+  });
+}
+
+export function selectIsItemSelected(state: ProjectState, id: string): boolean {
+  return state.selectedId === id;
+}
+
+// ── Action creators ──────────────────────────────────────────
+
+export const actions = {
+  setItems: (items: NavItem[]): EditorAction => ({ type: "SET_ITEMS", items }),
+  addItem: (item: NavItem, index?: number): EditorAction => ({ type: "ADD_ITEM", item, index }),
+  updateItem: (item: NavItem): EditorAction => ({ type: "UPDATE_ITEM", item }),
+  deleteItem: (id: string): EditorAction => ({ type: "DELETE_ITEM", id }),
+  reorderItems: (dragId: string, targetId: string, position: "above" | "below"): EditorAction => ({
+    type: "REORDER_ITEMS", dragId, targetId, position,
+  }),
+  changeItemType: (id: string, newType: string): EditorAction => ({ type: "CHANGE_ITEM_TYPE", id, newType }),
+  setAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]): EditorAction => ({
+    type: "SET_APPEARANCE_FIELD", key, value,
+  }),
+  setAppearance: (appearance: AppearanceSettings): EditorAction => ({ type: "SET_APPEARANCE", appearance }),
+  selectItem: (id: string | null): EditorAction => ({ type: "SELECT_ITEM", id }),
+  setView: (view: ViewMode): EditorAction => ({ type: "SET_VIEW", view }),
+  setSidePanel: (panel: SidePanel): EditorAction => ({ type: "SET_SIDE_PANEL", panel }),
+  setInteractionMode: (mode: InteractionMode): EditorAction => ({ type: "SET_INTERACTION_MODE", mode }),
+  setDevice: (device: Device): EditorAction => ({ type: "SET_DEVICE", device }),
+  loadTemplate: (templateKey: string, items: NavItem[]): EditorAction => ({ type: "LOAD_TEMPLATE", templateKey, items }),
+  hydrate: (state: ProjectState): EditorAction => ({ type: "HYDRATE", state }),
+};
+
+// ── Type guards for narrowing NavItem unions ───────────────────
+
+export function isDropdownItem(item: NavItem): item is DropdownNavItem {
+  return item.type === "dropdown";
+}
+
+export function isMegaItem(item: NavItem): item is MegaNavItem {
+  return item.type === "mega";
+}

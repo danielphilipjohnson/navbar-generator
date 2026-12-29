@@ -1,9 +1,9 @@
 "use client"
-import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
-import type { 
-  NavItem, 
-  Templates, 
-  DropdownNavItem, 
+import React, { useState, useRef, useEffect, useReducer, useSyncExternalStore } from "react";
+import type {
+  NavItem,
+  Templates,
+  DropdownNavItem,
   MegaNavItem,
   StructureNodeProps,
   EditPanelProps,
@@ -15,6 +15,7 @@ import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
+import { editorReducer, createInitialState, actions, selectSelectedItem } from "./navbar-editor/store";
 
 const TEMPLATES: Templates = {
   simple: {
@@ -364,21 +365,19 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
 }
 
 // ── Main edit panel ────────────────────────────────────────────
-function EditPanel({ items, setItems, selectedId, onSelectItem }: EditPanelProps) {
+function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemoveItem, onReorderItems }: EditPanelProps) {
   const [newLabel, setNewLabel] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<"above" | "below" | null>(null);
 
   const removeItem = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
+    onRemoveItem(id);
     if (selectedId === id) onSelectItem(null);
   };
   const addItem = () => {
     if (!newLabel.trim()) return;
-    const newItem: NavItem = { id: Date.now().toString(), label: newLabel, href: `/${newLabel.toLowerCase().replace(/\s+/g, "-")}`, type: "link" };
-    setItems(prev => [...prev, newItem]);
-    onSelectItem(newItem.id);
+    onAddItem(newLabel);
     setNewLabel("");
   };
 
@@ -401,15 +400,8 @@ function EditPanel({ items, setItems, selectedId, onSelectItem }: EditPanelProps
   };
   const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
-    if (!dragId || dragId === targetId) return;
-    setItems(prev => {
-      const arr = [...prev];
-      const fromIdx = arr.findIndex(i => i.id === dragId);
-      const toIdx = arr.findIndex(i => i.id === targetId);
-      const [moved] = arr.splice(fromIdx, 1);
-      arr.splice(fromIdx < toIdx ? (dropPosition === "above" ? toIdx - 1 : toIdx) : (dropPosition === "above" ? toIdx : toIdx + 1), 0, moved);
-      return arr;
-    });
+    if (!dragId || dragId === targetId || !dropPosition) return;
+    onReorderItems(dragId, targetId, dropPosition);
     setDragId(null); setDragOverId(null); setDropPosition(null);
   };
   const handleDragEnd = () => { setDragId(null); setDragOverId(null); setDropPosition(null); };
@@ -1200,28 +1192,27 @@ function TemplatesPanel({ selectedTemplate, onSelect }: { selectedTemplate: stri
 }
 
 export default function NavbarEditor() {
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("mega");
-  const [view, setView] = useState("preview");
+  const [state, dispatch] = useReducer(editorReducer, TEMPLATES.mega.items, createInitialState);
+  const { items, appearance, selectedId, selectedTemplate, view, sidePanel, interactionMode, device } = state;
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
-  const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
-  const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [interactionMode, setInteractionMode] = useState<"edit" | "preview">("edit");
-  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
-  const selectedItem = items.find(i => i.id === selectedId) ?? null;
+  const selectedItem = selectSelectedItem(state);
 
   const handleSelectItem = (id: string | null) => {
-    setSelectedId(id);
+    dispatch(actions.selectItem(id));
     if (isMobile && id) setMobileNavOpen(false);
   };
 
   const addItemAt = (index: number) => {
     const newItem: NavItem = { id: Date.now().toString(), label: "New", href: "/new", type: "link" };
-    setItems(prev => [...prev.slice(0, index), newItem, ...prev.slice(index)]);
-    handleSelectItem(newItem.id);
+    dispatch(actions.addItem(newItem, index));
+  };
+
+  const handleAddItem = (label: string) => {
+    const newItem: NavItem = { id: Date.now().toString(), label, href: `/${label.toLowerCase().replace(/\s+/g, "-")}`, type: "link" };
+    dispatch(actions.addItem(newItem));
   };
 
   useEffect(() => {
@@ -1231,36 +1222,14 @@ export default function NavbarEditor() {
   }, [selectedId]);
 
   const updateItemFull = (updated: NavItem) => {
-    setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
+    dispatch(actions.updateItem(updated));
   };
   const changeItemType = (id: string, newType: string) => {
-    setItems(prev => prev.map(item => {
-      if (item.id !== id) return item;
-      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta && newType === "link" ? { isCta: true as const } : {}) };
-      if (newType === "dropdown") {
-        const children = "children" in item && item.children ? item.children : [{ id: `${id}-1`, label: "New Link", href: "/new-link" }];
-        return { ...base, type: "dropdown" as const, children };
-      }
-      if (newType === "mega") {
-        const columns = "columns" in item && item.columns ? item.columns : [{ heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }];
-        return { ...base, type: "mega" as const, columns };
-      }
-      return { ...base, type: "link" as const };
-    }));
+    dispatch(actions.changeItemType(id, newType));
   };
-  const [appearance, setAppearance] = useState<AppearanceSettings>({
-    logo: "acme.",
-    brandColor: "#6366f1",
-    fontSize: 14,
-    height: 64,
-    unit: "px",
-    padding: 32,
-    paddingY: 0,
-    margin: 0,
-  });
 
   const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
-    setAppearance(prev => ({ ...prev, [key]: value }));
+    dispatch(actions.setAppearanceField(key, value));
 
   const isMobile = useMediaQuery("(max-width: 860px)");
   const [sidebarWidth, setSidebarWidth] = useState(280);
@@ -1286,10 +1255,8 @@ export default function NavbarEditor() {
   };
 
   const loadTemplate = (key: string) => {
-    setSelectedTemplate(key);
-    setItems(TEMPLATES[key].items);
+    dispatch(actions.loadTemplate(key, TEMPLATES[key].items));
     setActiveMenu(null);
-    setSelectedId(null);
   };
 
   return (
@@ -1329,7 +1296,7 @@ export default function NavbarEditor() {
                   {[["edit", "⊕ Items"], ["settings", "⚙ Settings"]].map(([id, label]) => (
                     <button
                       key={id}
-                      onClick={() => { setSidePanel(id); setMobileNavOpen(true); setHamburgerOpen(false); }}
+                      onClick={() => { dispatch(actions.setSidePanel(id as "edit" | "settings")); setMobileNavOpen(true); setHamburgerOpen(false); }}
                       style={{
                         display: "block",
                         width: "100%",
@@ -1438,10 +1405,10 @@ export default function NavbarEditor() {
             display: "flex",
             borderBottom: "1px solid #e5e7eb",
           }}>
-            {["edit", "settings", "templates"].map(panel => (
+            {(["edit", "settings", "templates"] as const).map(panel => (
               <button
                 key={panel}
-                onClick={() => setSidePanel(panel)}
+                onClick={() => dispatch(actions.setSidePanel(panel))}
                 style={{
                   flex: 1,
                   background: sidePanel === panel ? "#f5f3ff" : "transparent",
@@ -1467,7 +1434,14 @@ export default function NavbarEditor() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
                   Nav Items
                 </div>
-                <EditPanel items={items} setItems={setItems} template={selectedTemplate} selectedId={selectedId} onSelectItem={handleSelectItem} />
+                <EditPanel
+                  items={items}
+                  selectedId={selectedId}
+                  onSelectItem={handleSelectItem}
+                  onAddItem={handleAddItem}
+                  onRemoveItem={(id) => dispatch(actions.deleteItem(id))}
+                  onReorderItems={(dragId, targetId, position) => dispatch(actions.reorderItems(dragId, targetId, position))}
+                />
               </>
             ) : sidePanel === "templates" ? (
               <TemplatesPanel selectedTemplate={selectedTemplate} onSelect={loadTemplate} />
@@ -1514,10 +1488,10 @@ export default function NavbarEditor() {
                 display: "flex",
                 gap: 2,
               }}>
-                {["preview", "structure"].map(v => (
+                {(["preview", "structure"] as const).map(v => (
                   <button
                     key={v}
-                    onClick={() => { setView(v); setActiveMenu(null); }}
+                    onClick={() => { dispatch(actions.setView(v)); setActiveMenu(null); }}
                     style={{
                       background: view === v ? "#fff" : "transparent",
                       border: "none",
@@ -1541,7 +1515,7 @@ export default function NavbarEditor() {
                   <button
                     key={m}
                     onClick={() => {
-                      setInteractionMode(m);
+                      dispatch(actions.setInteractionMode(m));
                       if (m === "edit") setActiveMenu(null);
                     }}
                     title={m === "edit" ? "Edit mode — click a nav item to edit it" : "Preview mode — click a nav item to open its menu"}
@@ -1566,7 +1540,7 @@ export default function NavbarEditor() {
                 <button
                   key={d}
                   title={d}
-                  onClick={() => setDevice(d)}
+                  onClick={() => dispatch(actions.setDevice(d))}
                   style={{
                     background: device === d ? "#f5f3ff" : "transparent",
                     border: "1px solid",
@@ -1586,7 +1560,7 @@ export default function NavbarEditor() {
           {/* Canvas Area */}
           <div
             style={{ flex: 1, overflowY: "auto", padding: view === "preview" ? 0 : 24 }}
-            onClick={() => { setActiveMenu(null); setSelectedId(null); }}
+            onClick={() => { setActiveMenu(null); dispatch(actions.selectItem(null)); }}
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
@@ -1684,11 +1658,8 @@ export default function NavbarEditor() {
               item={selectedItem}
               onUpdate={updateItemFull}
               onChangeType={changeItemType}
-              onDelete={(id) => {
-                setItems(prev => prev.filter(i => i.id !== id));
-                setSelectedId(null);
-              }}
-              onClose={() => setSelectedId(null)}
+              onDelete={(id) => dispatch(actions.deleteItem(id))}
+              onClose={() => dispatch(actions.selectItem(null))}
             />
           </div>
         )}
