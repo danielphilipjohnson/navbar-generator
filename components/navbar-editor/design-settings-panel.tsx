@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sun, Moon, Link2, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sun, Moon, Link2, X, Check, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import type { AppearanceSettings } from "./types";
 import type { DesignTokens, SemanticMappings, SemanticSlot, TokenValue, ThemeFormat } from "@/lib/design-tokens";
 import { resolveTokenValue, resolveToken, SEMANTIC_SLOTS, parseTheme } from "@/lib/design-tokens";
@@ -7,6 +7,9 @@ import { THEME_PRESETS, DESIGN_CATEGORIES, CATEGORY_META, GROUP_ORDER, inputStyl
 import { LayoutSelector } from "./layout-selector";
 import { SpacingBox } from "./spacing-box";
 import { TokenField } from "./token-field";
+import { Tooltip } from "./tooltip";
+import { useToast } from "./toast";
+import { defaultAppearance } from "./store";
 import { saveTheme, listThemes, deleteTheme } from "@/lib/theme-store";
 
 function CategoryIcon({ id, size = 14, color = "#6b7280" }: { id: string; size?: number; color?: string }) {
@@ -39,12 +42,14 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
   const [themeName, setThemeName] = useState("");
   const [newFontName, setNewFontName] = useState("");
   const [newFontUrl, setNewFontUrl] = useState("");
+  const toast = useToast();
 
   const handleImport = async () => {
     setImportError(null);
     try {
       const parsed = await parseTheme({ format: importFormat, content: importText });
       onSetTokens(parsed);
+      toast(`Imported ${Object.keys(parsed.colors).length} colour tokens`, "success");
     } catch (e) {
       setImportError(e instanceof Error ? e.message : "Failed to parse theme");
     }
@@ -57,12 +62,26 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
     const raw = appearance[field.appearanceKey];
     const strVal = String(raw);
     const setVal = (v: string | number | boolean) => onAppearanceField(field.appearanceKey, v as never);
+    const isModified = raw !== defaultAppearance[field.appearanceKey];
 
     return (
       <div key={field.label} style={{ marginBottom: 14 }}>
-        <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-          {field.label}
-        </label>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
+          <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block" }}>
+            {field.label}
+          </label>
+          {isModified && (
+            <Tooltip label="Reset to default">
+              <button
+                onClick={() => onAppearanceField(field.appearanceKey, defaultAppearance[field.appearanceKey] as never)}
+                aria-label={`Reset ${field.label} to default`}
+                style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#9ca3af" }}
+              >
+                <RotateCcw size={11} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
         {field.type === "color" ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
@@ -306,6 +325,7 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 mappings,
               });
               setSavedThemes(listThemes());
+              toast(`Theme “${themeName.trim()}” saved`, "success");
               setThemeName("");
             }}
             style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 7, padding: "0 14px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}
@@ -319,12 +339,12 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
               <div key={t.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: 12 }}>
                 <span style={{ flex: 1, fontWeight: 600, color: "#374151" }}>{t.name} <span style={{ color: "#9ca3af", fontWeight: 400 }}>v{t.version}</span></span>
                 <button
-                  onClick={() => { onSetTokens(t.tokens.light); }}
+                  onClick={() => { onSetTokens(t.tokens.light); toast(`Theme “${t.name}” loaded`, "success"); }}
                   style={{ background: "#f5f3ff", border: "1px solid #c7c2f5", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 600, color: "#6366f1", cursor: "pointer" }}
                 >
                   Load
                 </button>
-                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); }} aria-label={`Delete theme ${t.name}`} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
+                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); toast(`Theme “${t.name}” deleted`, "info"); }} aria-label={`Delete theme ${t.name}`} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
               </div>
             ))}
           </div>
@@ -389,6 +409,17 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                     </select>
                     {mv.kind === "custom" && (
                       <input type="color" value={mv.value} onChange={e => onMappingChange(slot, { kind: "custom", value: e.target.value })} style={{ width: 28, height: 24, borderRadius: 4, border: "1px solid #e5e7eb", cursor: "pointer" }} />
+                    )}
+                    {mv.kind !== "inherit" && (
+                      <Tooltip label="Reset to inherited">
+                        <button
+                          onClick={() => onMappingChange(slot, { kind: "inherit" })}
+                          aria-label={`Reset ${label} mapping to inherited`}
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#9ca3af", flexShrink: 0 }}
+                        >
+                          <RotateCcw size={11} />
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
                 );
@@ -531,8 +562,23 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         </div>
       )}
 
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
-        Design Settings
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          Design Settings
+        </div>
+        <Tooltip label="Reset all appearance settings to defaults">
+          <button
+            onClick={() => {
+              if (window.confirm("Reset all appearance settings to their defaults?")) {
+                onApplyTheme(defaultAppearance);
+                toast("Appearance reset to defaults", "success");
+              }
+            }}
+            style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "1px solid #e5e7eb", borderRadius: 6, padding: "3px 8px", fontSize: 11, fontWeight: 600, color: "#6b7280", cursor: "pointer" }}
+          >
+            <RotateCcw size={11} /> Reset all
+          </button>
+        </Tooltip>
       </div>
 
       {sections.map(section => (

@@ -82,6 +82,10 @@ export type SubSelection =
   | { kind: "grid-item"; gridIndex: number }
   | { kind: "featured" };
 
+export interface SelectOptions {
+  additive?: boolean;
+}
+
 export type ExportedDropdownChild = Omit<DropdownChild, "id">;
 
 export type ExportedNavItem =
@@ -189,8 +193,9 @@ export interface StructureNodeProps {
   item: NavItem;
   depth?: number;
   selectedId?: string | null;
+  selectedIds?: string[];
   selectedSub?: SubSelection | null;
-  onSelect?: (id: string, sub?: SubSelection | null) => void;
+  onSelect?: (id: string, sub?: SubSelection | null, opts?: SelectOptions) => void;
   onContextMenuItem?: (e: React.MouseEvent, id: string, sub: SubSelection | null) => void;
   searchQuery?: string;
 }
@@ -232,8 +237,8 @@ export interface InspectorPanelProps {
 
 export interface EditPanelProps {
   items: NavItem[];
-  selectedId: string | null;
-  onSelectItem: (id: string | null) => void;
+  selectedIds: string[];
+  onSelectItem: (id: string | null, opts?: SelectOptions) => void;
   onAddItem: (label: string) => void;
   onRemoveItem: (id: string) => void;
   onReorderItems: (dragId: string, targetId: string, position: "above" | "below") => void;

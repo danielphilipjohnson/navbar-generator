@@ -5,12 +5,12 @@ import {
   LayoutTemplate, FolderOpen, PanelTop, ListTree, Pencil, Eye, Monitor, Tablet,
   Smartphone, Puzzle, Zap, Palette, Package, Search, ZoomIn, ZoomOut, Maximize2,
   Minimize2, PanelRightOpen, Copy, ClipboardPaste, Layers2, Trash2, Link2,
-  Columns3, FileCode, Plus, type LucideIcon,
+  Columns3, FileCode, Plus, Target, MousePointerClick, type LucideIcon,
 } from "lucide-react";
-import type { NavItem, AppearanceSettings, SubSelection } from "./navbar-editor/types";
+import type { NavItem, AppearanceSettings, SubSelection, SelectOptions } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
-import { historyReducer, initHistory, createInitialState, defaultAppearance, actions, historyActions, selectSelectedItem, selectBreadcrumbs, canUndo, canRedo } from "./navbar-editor/store";
+import { historyReducer, initHistory, createInitialState, defaultAppearance, actions, historyActions, selectSelectedItem, selectSelectedItems, selectBreadcrumbs, canUndo, canRedo } from "./navbar-editor/store";
 import { saveDraft, loadDraft } from "./navbar-editor/autosave";
 import { downloadProject, importProjectFile } from "./navbar-editor/project-io";
 import { TEMPLATES } from "./navbar-editor/templates";
@@ -24,6 +24,9 @@ import { TemplatesPanel } from "./navbar-editor/templates-panel";
 import { ProjectsPanel } from "./navbar-editor/projects-panel";
 import { ContextMenu, type ContextMenuEntry } from "./navbar-editor/context-menu";
 import { CommandPalette, type PaletteCommand } from "./navbar-editor/command-palette";
+import { Tooltip } from "./navbar-editor/tooltip";
+import { EmptyState } from "./navbar-editor/empty-state";
+import { ToastContext, ToastViewport, makeToast, type ToastItem, type ToastKind } from "./navbar-editor/toast";
 import {
   deepCopyItem, duplicateSub, deleteSub, copySub, pasteSub, pasteItem,
   subLabel, canPasteAt, filterItemsByQuery, type ClipboardData,
@@ -43,7 +46,7 @@ export default function NavbarEditor() {
     return initHistory(draft ?? createInitialState(TEMPLATES.mega.items));
   });
   const state = history.present;
-  const { items, appearance, selectedId, selectedSub, selectedTemplate, view, sidePanel, interactionMode, device } = state;
+  const { items, appearance, selectedId, selectedIds, selectedSub, selectedTemplate, view, sidePanel, interactionMode, device } = state;
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(() => loadDraft() ? Date.now() : null);
 
   useEffect(() => {
@@ -65,11 +68,23 @@ export default function NavbarEditor() {
   const [searchQuery, setSearchQuery] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [clipboard, setClipboard] = useState<ClipboardData | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const selectedItem = selectSelectedItem(state);
+  const selectedItems = selectSelectedItems(state);
   const crumbs = selectBreadcrumbs(state);
 
-  const handleSelectItem = (id: string | null, sub: SubSelection | null = null) => {
-    dispatch(actions.selectItem(id, sub));
+  const pushToast = useCallback((message: string, kind: ToastKind = "info") => {
+    const toast = makeToast(message, kind);
+    setToasts(prev => [...prev.slice(-3), toast]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== toast.id)), 4000);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const handleSelectItem = (id: string | null, sub: SubSelection | null = null, opts?: SelectOptions) => {
+    dispatch(actions.selectItem(id, sub, opts));
     if (isMobile && id) setMobileNavOpen(false);
   };
 
@@ -92,21 +107,26 @@ export default function NavbarEditor() {
       const index = state.items.findIndex(i => i.id === itemId);
       if (index === -1) return;
       dispatch(actions.addItem(deepCopyItem(item), index + 1));
+      pushToast(`Duplicated “${item.label}”`, "success");
       return;
     }
     const result = duplicateSub(item, sub);
     if (result) {
       dispatch(actions.updateItem(result.item));
       dispatch(actions.selectItem(itemId, result.select));
+      pushToast(`Duplicated “${subLabel(item, sub)}”`, "success");
     }
-  }, [getItem, state.items]);
+  }, [getItem, state.items, pushToast]);
 
   const runCopy = useCallback((itemId: string, sub: SubSelection | null) => {
     const item = getItem(itemId);
     if (!item) return;
     const data = copySub(item, sub);
-    if (data) setClipboard(data);
-  }, [getItem]);
+    if (data) {
+      setClipboard(data);
+      pushToast(`Copied “${subLabel(item, sub)}”`, "success");
+    }
+  }, [getItem, pushToast]);
 
   const runPaste = useCallback((itemId: string | null, sub: SubSelection | null) => {
     const data = clipboard;
@@ -116,6 +136,7 @@ export default function NavbarEditor() {
       if (result) {
         dispatch(actions.setItems(result.items));
         dispatch(actions.selectItem(result.newId));
+        pushToast(`Pasted “${data.item?.label ?? "item"}”`, "success");
       }
       return;
     }
@@ -126,22 +147,66 @@ export default function NavbarEditor() {
     if (result) {
       dispatch(actions.updateItem(result.item));
       dispatch(actions.selectItem(item.id, result.select));
+      pushToast(`Pasted “${subLabel(result.item, result.select)}”`, "success");
     }
-  }, [clipboard, getItem, state.items, state.selectedId]);
+  }, [clipboard, getItem, state.items, state.selectedId, pushToast]);
 
   const runDelete = useCallback((itemId: string, sub: SubSelection | null) => {
     const item = getItem(itemId);
     if (!item) return;
     if (!sub) {
       dispatch(actions.deleteItem(itemId));
+      pushToast(`Deleted “${item.label}”`, "info");
       return;
     }
     const result = deleteSub(item, sub);
     if (result) {
       dispatch(actions.updateItem(result.item));
       dispatch(actions.selectItem(itemId, result.select));
+      pushToast(`Deleted “${subLabel(item, sub)}”`, "info");
     }
-  }, [getItem]);
+  }, [getItem, pushToast]);
+
+  const bulkDelete = useCallback(() => {
+    const ids = new Set(state.selectedIds);
+    if (ids.size === 0) return;
+    dispatch(actions.setItems(state.items.filter(i => !ids.has(i.id))));
+    dispatch(actions.selectItem(null));
+    pushToast(`Deleted ${ids.size} items`, "info");
+  }, [state.items, state.selectedIds, pushToast]);
+
+  const bulkDuplicate = useCallback(() => {
+    const ids = new Set(state.selectedIds);
+    if (ids.size === 0) return;
+    const copies: NavItem[] = [];
+    const next = state.items.flatMap(i => {
+      if (!ids.has(i.id)) return [i];
+      const copy = deepCopyItem(i);
+      copies.push(copy);
+      return [i, copy];
+    });
+    dispatch(actions.setItems(next));
+    dispatch(actions.setSelection(copies.map(c => c.id)));
+    pushToast(`Duplicated ${copies.length} items`, "success");
+  }, [state.items, state.selectedIds, pushToast]);
+
+  const bulkToggleCta = useCallback(() => {
+    const ids = new Set(state.selectedIds);
+    const links = state.items.filter(i => ids.has(i.id) && i.type === "link");
+    if (links.length === 0) return;
+    const next = !links.every(i => i.isCta);
+    dispatch(actions.setItems(state.items.map(i => (ids.has(i.id) && i.type === "link" ? { ...i, isCta: next } : i) as NavItem)));
+    pushToast(next ? `Made ${links.length} items CTA buttons` : `Removed CTA from ${links.length} items`, "success");
+  }, [state.items, state.selectedIds, pushToast]);
+
+  const bulkSetVisibility = useCallback((key: "visibleOnMobile" | "visibleOnTablet") => {
+    const ids = new Set(state.selectedIds);
+    const targets = state.items.filter(i => ids.has(i.id));
+    if (targets.length === 0) return;
+    const next = !targets.every(i => i[key] !== false);
+    dispatch(actions.setItems(state.items.map(i => (ids.has(i.id) ? { ...i, [key]: next } : i) as NavItem)));
+    pushToast(`${next ? "Showed" : "Hid"} ${targets.length} items on ${key === "visibleOnMobile" ? "mobile" : "tablet"}`, "success");
+  }, [state.items, state.selectedIds, pushToast]);
 
   const openContextMenu = (e: React.MouseEvent, itemId: string, sub: SubSelection | null) => {
     dispatch(actions.selectItem(itemId, sub));
@@ -169,10 +234,14 @@ export default function NavbarEditor() {
         setContextMenu(null);
         setPaletteOpen(false);
         setFullscreen(false);
+        if (!typing && (state.selectedId || state.selectedIds.length > 0)) dispatch(actions.selectItem(null));
         return;
       }
       if (typing) return;
-      if (mod && key === "z") {
+      if (mod && key === "a") {
+        e.preventDefault();
+        dispatch(actions.setSelection(state.items.map(i => i.id)));
+      } else if (mod && key === "z") {
         e.preventDefault();
         if (e.shiftKey) dispatch(historyActions.redo());
         else dispatch(historyActions.undo());
@@ -270,6 +339,7 @@ export default function NavbarEditor() {
     }
     dispatch(actions.loadTemplate(key, TEMPLATES[key].items));
     setActiveMenu(null);
+    pushToast(`Switched to “${TEMPLATES[key].name}” template`, "success");
   };
 
   const contextEntries: ContextMenuEntry[] = (() => {
@@ -368,6 +438,7 @@ export default function NavbarEditor() {
   const visibleStructureItems = filterItemsByQuery(items, searchQuery);
 
   return (
+    <ToastContext.Provider value={pushToast}>
     <div style={{
       fontFamily: "'Sora', 'DM Sans', system-ui, sans-serif",
       background: "#f4f4f8",
@@ -445,9 +516,9 @@ export default function NavbarEditor() {
               Saved {new Date(lastSavedAt).toLocaleTimeString()}
             </span>
           )}
+          <Tooltip label="Command palette (Ctrl+K)" side="bottom">
           <button
             onClick={() => setPaletteOpen(true)}
-            title="Command palette (Ctrl+K)"
             style={{
               background: "#2d2d4e",
               color: "#a0a0c0",
@@ -464,9 +535,10 @@ export default function NavbarEditor() {
           >
             <Search size={12} /> Ctrl K
           </button>
+          </Tooltip>
+          <Tooltip label="Export project as JSON" side="bottom">
           <button
-            onClick={() => downloadProject(state)}
-            title="Export project as JSON"
+            onClick={() => { downloadProject(state); pushToast("Project downloaded", "success"); }}
             aria-label="Export project as JSON"
             style={{
               background: "#2d2d4e",
@@ -483,9 +555,10 @@ export default function NavbarEditor() {
           >
             <Download size={14} />
           </button>
+          </Tooltip>
+          <Tooltip label="Import project from JSON" side="bottom">
           <button
             onClick={() => fileInputRef.current?.click()}
-            title="Import project from JSON"
             aria-label="Import project from JSON"
             style={{
               background: "#2d2d4e",
@@ -502,6 +575,7 @@ export default function NavbarEditor() {
           >
             <Upload size={14} />
           </button>
+          </Tooltip>
           <input
             ref={fileInputRef}
             type="file"
@@ -514,15 +588,16 @@ export default function NavbarEditor() {
               const imported = await importProjectFile(file);
               if (imported) {
                 dispatch(actions.hydrate(imported));
+                pushToast("Project imported", "success");
               } else {
-                alert("Invalid project file. Expected a navcms JSON export with a matching version.");
+                pushToast("Invalid project file. Expected a navcms JSON export with a matching version.", "error");
               }
             }}
           />
+          <Tooltip label="Undo (Ctrl+Z)" side="bottom">
           <button
             onClick={() => dispatch(historyActions.undo())}
             disabled={!canUndo(history)}
-            title="Undo (Ctrl+Z)"
             aria-label="Undo"
             style={{
               background: "#2d2d4e",
@@ -539,10 +614,11 @@ export default function NavbarEditor() {
           >
             <Undo2 size={14} />
           </button>
+          </Tooltip>
+          <Tooltip label="Redo (Ctrl+Shift+Z)" side="bottom">
           <button
             onClick={() => dispatch(historyActions.redo())}
             disabled={!canRedo(history)}
-            title="Redo (Ctrl+Shift+Z)"
             aria-label="Redo"
             style={{
               background: "#2d2d4e",
@@ -559,6 +635,7 @@ export default function NavbarEditor() {
           >
             <Redo2 size={14} />
           </button>
+          </Tooltip>
           <button
             onClick={() => setShowCodeSheet(true)}
             style={{
@@ -674,10 +751,77 @@ export default function NavbarEditor() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
                   Nav Items
                 </div>
+                {selectedItems.length > 1 && (
+                  <div style={{ marginBottom: 12, padding: 10, border: "1px solid #c7c2f5", background: "#f5f3ff", borderRadius: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "#6366f1" }}>{selectedItems.length} items selected</span>
+                      <button
+                        onClick={() => dispatch(actions.selectItem(null))}
+                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, color: "#6b7280", padding: 0 }}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {([
+                        { label: "Duplicate", icon: Copy, run: bulkDuplicate, danger: false, disabled: false },
+                        { label: "Delete", icon: Trash2, run: bulkDelete, danger: true, disabled: false },
+                        {
+                          label: selectedItems.filter(i => i.type === "link").every(i => i.isCta) ? "Remove CTA" : "Make CTA",
+                          icon: Target,
+                          run: bulkToggleCta,
+                          danger: false,
+                          disabled: !selectedItems.some(i => i.type === "link"),
+                        },
+                        {
+                          label: selectedItems.every(i => i.visibleOnMobile !== false) ? "Hide on mobile" : "Show on mobile",
+                          icon: Smartphone,
+                          run: () => bulkSetVisibility("visibleOnMobile"),
+                          danger: false,
+                          disabled: false,
+                        },
+                        {
+                          label: selectedItems.every(i => i.visibleOnTablet !== false) ? "Hide on tablet" : "Show on tablet",
+                          icon: Tablet,
+                          run: () => bulkSetVisibility("visibleOnTablet"),
+                          danger: false,
+                          disabled: false,
+                        },
+                      ] as const).map(({ label, icon: Icon, run, danger, disabled }) => (
+                        <Tooltip key={label} label={label}>
+                          <button
+                            onClick={run}
+                            disabled={disabled}
+                            aria-label={label}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 4,
+                              background: "#fff",
+                              border: "1px solid",
+                              borderColor: danger ? "#fecaca" : "#e5e7eb",
+                              borderRadius: 6,
+                              padding: "4px 8px",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: disabled ? "#d1d5db" : danger ? "#ef4444" : "#374151",
+                              cursor: disabled ? "default" : "pointer",
+                            }}
+                          >
+                            <Icon size={11} /> {label}
+                          </button>
+                        </Tooltip>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {selectedItems.length === 1 && (
+                  <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 8 }}>Tip: Ctrl/⌘+click or Shift+click to select multiple items.</div>
+                )}
                 <EditPanel
                   items={items}
-                  selectedId={selectedId}
-                  onSelectItem={handleSelectItem}
+                  selectedIds={selectedIds}
+                  onSelectItem={(id, opts) => handleSelectItem(id, null, opts)}
                   onAddItem={handleAddItem}
                   onRemoveItem={(id) => dispatch(actions.deleteItem(id))}
                   onReorderItems={(dragId, targetId, position) => dispatch(actions.reorderItems(dragId, targetId, position))}
@@ -785,13 +929,12 @@ export default function NavbarEditor() {
               {/* Edit / Preview mode toggle */}
               <div style={{ background: "#f4f4f8", borderRadius: 8, padding: 3, display: "flex", gap: 2, marginLeft: 6 }}>
                 {([{ id: "edit", icon: Pencil, title: "Edit mode — click a nav item to edit it" }, { id: "preview", icon: Eye, title: "Preview mode — click a nav item to open its menu" }] as const).map(({ id, icon: Icon, title }) => (
+                  <Tooltip key={id} label={title} side="bottom">
                   <button
-                    key={id}
                     onClick={() => {
                       dispatch(actions.setInteractionMode(id));
                       if (id === "edit") setActiveMenu(null);
                     }}
-                    title={title}
                     aria-label={title}
                     style={{
                       background: interactionMode === id ? "#fff" : "transparent",
@@ -807,6 +950,7 @@ export default function NavbarEditor() {
                   >
                     <Icon size={14} />
                   </button>
+                  </Tooltip>
                 ))}
               </div>
 
@@ -821,18 +965,19 @@ export default function NavbarEditor() {
                   style={{ border: "none", background: "transparent", outline: "none", fontSize: 12, width: "100%", minWidth: 0, color: "#1a1a2e" }}
                 />
                 {searchQuery && (
-                  <button onClick={() => setSearchQuery("")} aria-label="Clear search" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#9ca3af" }}>
-                    <X size={12} />
-                  </button>
+                  <Tooltip label="Clear search" side="bottom">
+                    <button onClick={() => setSearchQuery("")} aria-label="Clear search" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#9ca3af" }}>
+                      <X size={12} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </div>
 
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               {([{ id: "desktop", icon: Monitor }, { id: "tablet", icon: Tablet }, { id: "mobile", icon: Smartphone }] as const).map(({ id, icon: Icon }) => (
+                <Tooltip key={id} label={`${id} device`} side="bottom">
                 <button
-                  key={id}
-                  title={id}
                   aria-label={`${id} device`}
                   onClick={() => dispatch(actions.setDevice(id))}
                   style={{
@@ -849,22 +994,31 @@ export default function NavbarEditor() {
                 >
                   <Icon size={14} />
                 </button>
+                </Tooltip>
               ))}
 
               {/* Zoom + fullscreen */}
               <div style={{ display: "flex", alignItems: "center", gap: 2, marginLeft: 6, background: "#f4f4f8", borderRadius: 8, padding: 3 }}>
-                <button onClick={() => setZoom(z => Math.max(0.5, +(z - 0.1).toFixed(2)))} title="Zoom out" aria-label="Zoom out" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: "#6b7280", display: "flex", alignItems: "center" }}>
-                  <ZoomOut size={13} />
-                </button>
-                <button onClick={() => setZoom(1)} title="Reset zoom" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 4px", cursor: "pointer", fontSize: 11, fontWeight: 600, color: "#6b7280", minWidth: 38 }}>
-                  {Math.round(zoom * 100)}%
-                </button>
-                <button onClick={() => setZoom(z => Math.min(2, +(z + 0.1).toFixed(2)))} title="Zoom in" aria-label="Zoom in" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: "#6b7280", display: "flex", alignItems: "center" }}>
-                  <ZoomIn size={13} />
-                </button>
-                <button onClick={() => setFullscreen(f => !f)} title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen preview"} aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen preview"} style={{ background: fullscreen ? "#fff" : "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: fullscreen ? "#6366f1" : "#6b7280", display: "flex", alignItems: "center" }}>
-                  {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                </button>
+                <Tooltip label="Zoom out" side="bottom">
+                  <button onClick={() => setZoom(z => Math.max(0.5, +(z - 0.1).toFixed(2)))} aria-label="Zoom out" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: "#6b7280", display: "flex", alignItems: "center" }}>
+                    <ZoomOut size={13} />
+                  </button>
+                </Tooltip>
+                <Tooltip label="Reset zoom to 100%" side="bottom">
+                  <button onClick={() => setZoom(1)} aria-label="Reset zoom" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 4px", cursor: "pointer", fontSize: 11, fontWeight: 600, color: "#6b7280", minWidth: 38 }}>
+                    {Math.round(zoom * 100)}%
+                  </button>
+                </Tooltip>
+                <Tooltip label="Zoom in" side="bottom">
+                  <button onClick={() => setZoom(z => Math.min(2, +(z + 0.1).toFixed(2)))} aria-label="Zoom in" style={{ background: "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: "#6b7280", display: "flex", alignItems: "center" }}>
+                    <ZoomIn size={13} />
+                  </button>
+                </Tooltip>
+                <Tooltip label={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen preview"} side="bottom">
+                  <button onClick={() => setFullscreen(f => !f)} aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen preview"} style={{ background: fullscreen ? "#fff" : "transparent", border: "none", borderRadius: 6, padding: "5px 6px", cursor: "pointer", color: fullscreen ? "#6366f1" : "#6b7280", display: "flex", alignItems: "center" }}>
+                    {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  </button>
+                </Tooltip>
               </div>
             </div>
           </div>
@@ -947,20 +1101,32 @@ export default function NavbarEditor() {
                   padding: 16,
                   boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
                 }}>
+                  {items.length === 0 && !searchQuery.trim() && (
+                    <EmptyState
+                      icon={ListTree}
+                      title="No nav items yet"
+                      description="Add items in the Items panel and they will appear here as an interactive tree."
+                    />
+                  )}
                   {visibleStructureItems.map(item => (
                     <StructureNode
                       key={item.id}
                       item={item}
                       depth={0}
                       selectedId={selectedId}
+                      selectedIds={selectedIds}
                       selectedSub={selectedSub}
                       onSelect={handleSelectItem}
                       onContextMenuItem={openContextMenu}
                       searchQuery={searchQuery}
                     />
                   ))}
-                  {visibleStructureItems.length === 0 && (
-                    <div style={{ fontSize: 13, color: "#9ca3af", padding: 8 }}>No items match “{searchQuery}”.</div>
+                  {items.length > 0 && visibleStructureItems.length === 0 && (
+                    <EmptyState
+                      icon={Search}
+                      title={`No matches for “${searchQuery}”`}
+                      description="Try a different label, URL or column name."
+                    />
                   )}
                 </div>
 
@@ -990,6 +1156,15 @@ export default function NavbarEditor() {
         </div>
 
         {/* Right inspector — selected element properties */}
+        {!selectedItem && !isMobile && (
+          <div style={{ width: 280, flexShrink: 0, borderLeft: "1px solid #e5e7eb", background: "#fff" }}>
+            <EmptyState
+              icon={MousePointerClick}
+              title="Nothing selected"
+              description="Click a nav item on the canvas, in the structure tree, or in the list to edit its properties."
+            />
+          </div>
+        )}
         {selectedItem && (
           <>
             {!isMobile && !inspectorCollapsed && (
@@ -1012,14 +1187,15 @@ export default function NavbarEditor() {
               }}
             >
               {inspectorCollapsed && !isMobile ? (
-                <button
-                  onClick={() => setInspectorCollapsed(false)}
-                  title="Expand inspector"
-                  aria-label="Expand inspector"
-                  style={{ width: "100%", padding: "12px 0", background: "#fff", border: "none", cursor: "pointer", color: "#6366f1", display: "flex", justifyContent: "center" }}
-                >
-                  <PanelRightOpen size={16} />
-                </button>
+                <Tooltip label="Expand inspector">
+                  <button
+                    onClick={() => setInspectorCollapsed(false)}
+                    aria-label="Expand inspector"
+                    style={{ width: "100%", padding: "12px 0", background: "#fff", border: "none", cursor: "pointer", color: "#6366f1", display: "flex", justifyContent: "center" }}
+                  >
+                    <PanelRightOpen size={16} />
+                  </button>
+                </Tooltip>
               ) : (
                 <InspectorPanel
                   item={selectedItem}
@@ -1056,6 +1232,9 @@ export default function NavbarEditor() {
         appearance={appearance}
         mappings={mappings}
       />
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </ToastContext.Provider>
   );
 }

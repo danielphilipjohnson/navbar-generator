@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { GripVertical, Target, ChevronRight, X, ArrowRight } from "lucide-react";
+import { GripVertical, Target, ChevronRight, X, ArrowRight, ListPlus, Search } from "lucide-react";
 import type { EditPanelProps, DropdownNavItem, MegaNavItem } from "./types";
 import { filterItemsByQuery } from "./operations";
+import { Tooltip } from "./tooltip";
+import { EmptyState } from "./empty-state";
 
 export const typeColor: Record<string, string> = {
   link: "#6b7280",
@@ -9,7 +11,7 @@ export const typeColor: Record<string, string> = {
   mega: "#6366f1",
 };
 
-export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemoveItem, onReorderItems, onContextMenuItem, searchQuery }: EditPanelProps) {
+export function EditPanel({ items, selectedIds, onSelectItem, onAddItem, onRemoveItem, onReorderItems, onContextMenuItem, searchQuery }: EditPanelProps) {
   const [newLabel, setNewLabel] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -18,10 +20,6 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
   const visibleItems = filterItemsByQuery(items, searchQuery ?? "");
   const searching = !!searchQuery?.trim();
 
-  const removeItem = (id: string) => {
-    onRemoveItem(id);
-    if (selectedId === id) onSelectItem(null);
-  };
   const addItem = () => {
     if (!newLabel.trim()) return;
     onAddItem(newLabel);
@@ -57,10 +55,17 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
   return (
     <div style={{ padding: "0 4px" }}>
       <div style={{ marginBottom: 16 }}>
+        {items.length === 0 && !searching && (
+          <EmptyState
+            icon={ListPlus}
+            title="No nav items yet"
+            description="Add your first navigation item using the field below."
+          />
+        )}
         {visibleItems.map((item) => {
           const isDragging = dragId === item.id;
           const isOver = dragOverId === item.id;
-          const isSelected = selectedId === item.id;
+          const isSelected = selectedIds.includes(item.id);
           const hasChildren = item.type === "mega" || item.type === "dropdown";
 
           return (
@@ -68,7 +73,11 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
               <div
                 id={`nav-row-${item.id}`}
                 draggable={!searching}
-                onClick={() => onSelectItem(isSelected ? null : item.id)}
+                onClick={e => {
+                  const additive = e.metaKey || e.ctrlKey || e.shiftKey;
+                  if (additive) onSelectItem(item.id, { additive: true });
+                  else onSelectItem(isSelected ? null : item.id);
+                }}
                 onContextMenu={e => {
                   if (!onContextMenuItem) return;
                   e.preventDefault();
@@ -95,7 +104,9 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
                     isOver && dropPosition === "below" ? { boxShadow: "inset 0 -2px 0 0 #6366f1" } : {}),
                 }}
               >
-                <span style={{ fontSize: 14, color: "#c4b5fd", cursor: "grab", userSelect: "none", display: "flex", alignItems: "center" }} title="Drag to reorder"><GripVertical size={14} /></span>
+                <Tooltip label="Drag to reorder">
+                  <span style={{ fontSize: 14, color: "#c4b5fd", cursor: "grab", userSelect: "none", display: "flex", alignItems: "center" }}><GripVertical size={14} /></span>
+                </Tooltip>
 
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: "#1a1a2e", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 5 }}>
                   {item.isCta && <Target size={13} color="#6366f1" style={{ flexShrink: 0 }} />}
@@ -116,7 +127,9 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
 
                 <span style={{ color: "#c4b5fd", display: "flex", alignItems: "center" }}><ChevronRight size={13} /></span>
 
-                <button onClick={e => { e.stopPropagation(); removeItem(item.id); }} aria-label={`Remove ${item.label}`} style={{ background: "none", border: "none", cursor: "pointer", color: "#fca5a5", display: "flex", alignItems: "center", padding: 0 }}> <X size={14} /></button>
+                <Tooltip label={`Remove ${item.label}`}>
+                  <button onClick={e => { e.stopPropagation(); onRemoveItem(item.id); }} aria-label={`Remove ${item.label}`} style={{ background: "none", border: "none", cursor: "pointer", color: "#fca5a5", display: "flex", alignItems: "center", padding: 0 }}> <X size={14} /></button>
+                </Tooltip>
               </div>
 
               {/* Sub-link preview strip */}
@@ -155,7 +168,11 @@ export function EditPanel({ items, selectedId, onSelectItem, onAddItem, onRemove
           );
         })}
         {searching && visibleItems.length === 0 && (
-          <div style={{ fontSize: 13, color: "#9ca3af", padding: "8px 4px" }}>No items match “{searchQuery}”.</div>
+          <EmptyState
+            icon={Search}
+            title={`No matches for “${searchQuery}”`}
+            description="Try a different label, URL or column name."
+          />
         )}
       </div>
 

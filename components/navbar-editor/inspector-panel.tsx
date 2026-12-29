@@ -3,6 +3,7 @@ import type { InspectorPanelProps, NavItem, SubSelection } from "./types";
 import { DropdownEditor } from "./dropdown-editor";
 import { MegaMenuEditor } from "./mega-menu-editor";
 import { Breadcrumbs } from "./breadcrumbs";
+import { Tooltip } from "./tooltip";
 import { inputStyle } from "./settings-config";
 import { typeColor } from "./edit-panel";
 
@@ -25,10 +26,31 @@ export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDe
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           {onToggleCollapse && (
+            <Tooltip label="Collapse inspector">
+              <button
+                onClick={onToggleCollapse}
+                aria-label="Collapse inspector"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  background: "#f4f4f8",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "#374151",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <PanelRightClose size={15} />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label="Close inspector">
             <button
-              onClick={onToggleCollapse}
-              aria-label="Collapse inspector"
-              title="Collapse inspector"
+              onClick={onClose}
+              aria-label="Close inspector"
               style={{
                 width: 36,
                 height: 36,
@@ -42,27 +64,9 @@ export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDe
                 justifyContent: "center",
               }}
             >
-              <PanelRightClose size={15} />
+              <X size={15} />
             </button>
-          )}
-          <button
-            onClick={onClose}
-            aria-label="Close inspector"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              background: "#f4f4f8",
-              border: "none",
-              cursor: "pointer",
-              color: "#374151",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <X size={15} />
-          </button>
+          </Tooltip>
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Star, CircleDot, Link2, FolderOpen, LayoutGrid } from "lucide-react";
-import type { StructureNodeProps, SubSelection, MegaNavItem, DropdownNavItem } from "./types";
+import type { StructureNodeProps, SubSelection, SelectOptions, MegaNavItem, DropdownNavItem } from "./types";
 import { subSelectionEquals } from "./store";
 
 const typeColor: Record<string, string> = {
@@ -15,21 +15,22 @@ const typeIcon: Record<string, typeof Link2> = {
   mega: LayoutGrid,
 };
 
-export function StructureNode({ item, depth = 0, selectedId, selectedSub, onSelect, onContextMenuItem, searchQuery }: StructureNodeProps) {
+export function StructureNode({ item, depth = 0, selectedId, selectedIds, selectedSub, onSelect, onContextMenuItem, searchQuery }: StructureNodeProps) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = (('children' in item && (item.children?.length ?? 0) > 0) || ('columns' in item && (item.columns?.length ?? 0) > 0));
   const indent = depth * 20;
 
-  const isSelected = selectedId === item.id;
-  const sub = isSelected ? selectedSub ?? null : null;
+  const isSelected = selectedIds ? selectedIds.includes(item.id) : selectedId === item.id;
+  const isPrimary = selectedId === item.id;
+  const sub = isPrimary ? selectedSub ?? null : null;
 
   const [prevSub, setPrevSub] = useState(sub);
   if (sub !== prevSub) {
     setPrevSub(sub);
-    if (isSelected && sub) setExpanded(true);
+    if (isPrimary && sub) setExpanded(true);
   }
 
-  const select = (s: SubSelection | null) => onSelect?.(item.id, s);
+  const select = (s: SubSelection | null, opts?: SelectOptions) => onSelect?.(item.id, s, opts);
   const isSubSelected = (s: SubSelection) => subSelectionEquals(sub, s);
 
   const query = searchQuery?.trim().toLowerCase() ?? "";
@@ -72,7 +73,7 @@ export function StructureNode({ item, depth = 0, selectedId, selectedSub, onSele
         role="button"
         tabIndex={0}
         aria-pressed={isSelected && !sub}
-        onClick={() => select(null)}
+        onClick={e => select(null, { additive: e.metaKey || e.ctrlKey || e.shiftKey })}
         onContextMenu={ctx(null)}
         onKeyDown={e => handleKey(e, () => select(null))}
         style={rowStyle(isSelected && !sub, true, rowMatches(item.label) || rowMatches(item.href))}

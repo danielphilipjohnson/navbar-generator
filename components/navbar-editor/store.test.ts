@@ -7,6 +7,7 @@ import {
   actions,
   historyActions,
   selectSelectedItem,
+  selectSelectedItems,
   selectVisibleItems,
   selectBreadcrumbs,
   subSelectionEquals,
@@ -239,6 +240,85 @@ describe("subSelectionEquals", () => {
     expect(subSelectionEquals({ kind: "link", columnIndex: 0, linkIndex: 1 }, { kind: "column", columnIndex: 0 })).toBe(false);
     expect(subSelectionEquals({ kind: "child", childId: "a" }, { kind: "child", childId: "b" })).toBe(false);
     expect(subSelectionEquals({ kind: "featured" }, { kind: "featured" })).toBe(true);
+  });
+});
+
+describe("multi-selection", () => {
+  it("tracks selectedIds on plain selection", () => {
+    const s = makeState();
+    const next = editorReducer(s, actions.selectItem("1"));
+    expect(next.selectedId).toBe("1");
+    expect(next.selectedIds).toEqual(["1"]);
+  });
+
+  it("adds to the selection with additive select", () => {
+    let s = makeState([link("1", "A"), link("2", "B"), link("3", "C")]);
+    s = editorReducer(s, actions.selectItem("1"));
+    s = editorReducer(s, actions.selectItem("2", null, { additive: true }));
+    expect(s.selectedIds).toEqual(["1", "2"]);
+    expect(s.selectedId).toBe("2");
+  });
+
+  it("removes from the selection when additive-selecting a selected item", () => {
+    let s = makeState([link("1", "A"), link("2", "B")]);
+    s = editorReducer(s, actions.selectItem("1"));
+    s = editorReducer(s, actions.selectItem("2", null, { additive: true }));
+    s = editorReducer(s, actions.selectItem("1", null, { additive: true }));
+    expect(s.selectedIds).toEqual(["2"]);
+    expect(s.selectedId).toBe("2");
+  });
+
+  it("falls back to the last remaining item when the primary is removed", () => {
+    let s = makeState([link("1", "A"), link("2", "B")]);
+    s = editorReducer(s, actions.selectItem("1"));
+    s = editorReducer(s, actions.selectItem("2", null, { additive: true }));
+    s = editorReducer(s, actions.selectItem("2", null, { additive: true }));
+    expect(s.selectedIds).toEqual(["1"]);
+    expect(s.selectedId).toBe("1");
+  });
+
+  it("clears the whole selection when selecting null", () => {
+    let s = makeState([link("1", "A"), link("2", "B")]);
+    s = editorReducer(s, actions.selectItem("1"));
+    s = editorReducer(s, actions.selectItem("2", null, { additive: true }));
+    s = editorReducer(s, actions.selectItem(null));
+    expect(s.selectedIds).toEqual([]);
+    expect(s.selectedId).toBeNull();
+  });
+
+  it("SET_SELECTION selects many items and ignores unknown ids", () => {
+    const s = makeState([link("1", "A"), link("2", "B")]);
+    const next = editorReducer(s, actions.setSelection(["1", "2", "nope"]));
+    expect(next.selectedIds).toEqual(["1", "2"]);
+    expect(next.selectedId).toBe("2");
+  });
+
+  it("DELETE_ITEM removes the id from the multi-selection", () => {
+    let s = makeState([link("1", "A"), link("2", "B"), link("3", "C")]);
+    s = editorReducer(s, actions.setSelection(["1", "2", "3"]));
+    const next = editorReducer(s, actions.deleteItem("2"));
+    expect(next.selectedIds).toEqual(["1", "3"]);
+    expect(next.selectedId).toBe("3");
+  });
+
+  it("selectSelectedItems returns all selected items", () => {
+    let s = makeState([link("1", "A"), link("2", "B"), link("3", "C")]);
+    s = editorReducer(s, actions.setSelection(["1", "3"]));
+    expect(selectSelectedItems(s).map(i => i.id)).toEqual(["1", "3"]);
+  });
+
+  it("hydration derives selectedIds from selectedId for legacy states", () => {
+    const s = makeState();
+    const legacy = { ...s, selectedId: "1", selectedIds: undefined } as unknown as ReturnType<typeof createInitialState>;
+    const next = editorReducer(s, actions.hydrate(legacy));
+    expect(next.selectedIds).toEqual(["1"]);
+  });
+
+  it("selection actions are not undoable", () => {
+    let h = initHistory(makeState([link("1", "A"), link("2", "B")]));
+    h = historyReducer(h, actions.setSelection(["1", "2"]));
+    expect(canUndo(h)).toBe(false);
+    expect(h.present.selectedIds).toEqual(["1", "2"]);
   });
 });
 

@@ -15,8 +15,8 @@ describe("NavbarEditor interaction", () => {
 
   it("renders undo and redo buttons (disabled initially)", () => {
     render(<NavbarEditor />);
-    const undoBtn = screen.getByTitle("Undo (Ctrl+Z)");
-    const redoBtn = screen.getByTitle("Redo (Ctrl+Shift+Z)");
+    const undoBtn = screen.getByLabelText("Undo");
+    const redoBtn = screen.getByLabelText("Redo");
     expect(undoBtn).toBeDisabled();
     expect(redoBtn).toBeDisabled();
   });
@@ -37,7 +37,7 @@ describe("NavbarEditor interaction", () => {
 
   it("undo button becomes enabled after adding an item", () => {
     render(<NavbarEditor />);
-    const undoBtn = screen.getByTitle("Undo (Ctrl+Z)");
+    const undoBtn = screen.getByLabelText("Undo");
     expect(undoBtn).toBeDisabled();
     const input = screen.getByPlaceholderText("Add nav item...");
     fireEvent.change(input, { target: { value: "Test" } });
@@ -109,5 +109,52 @@ describe("NavbarEditor interaction", () => {
     const crumbs = screen.getByLabelText("Selection path");
     expect(crumbs.textContent).toContain("Products");
     expect(crumbs.textContent).toContain("By Product");
+  });
+
+  it("shows an empty inspector state when nothing is selected", () => {
+    render(<NavbarEditor />);
+    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
+  });
+
+  it("multi-selects items with Ctrl+click and shows the bulk bar", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(document.getElementById("nav-row-1")!);
+    fireEvent.click(document.getElementById("nav-row-5")!, { ctrlKey: true });
+    expect(screen.getByText("2 items selected")).toBeInTheDocument();
+  });
+
+  it("bulk deletes selected items", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(document.getElementById("nav-row-1")!);
+    fireEvent.click(document.getElementById("nav-row-5")!, { ctrlKey: true });
+    fireEvent.click(screen.getByLabelText("Delete"));
+    expect(document.getElementById("nav-row-1")).toBeNull();
+    expect(document.getElementById("nav-row-5")).toBeNull();
+    expect(document.getElementById("nav-row-2")).not.toBeNull();
+  });
+
+  it("selects all items with Ctrl+A and clears with Escape", () => {
+    render(<NavbarEditor />);
+    fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    expect(screen.getByText("6 items selected")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("6 items selected")).not.toBeInTheDocument();
+    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
+  });
+
+  it("shows a toast when copying a selection", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(document.getElementById("nav-row-1")!);
+    fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+    expect(screen.getByText(/Copied/)).toBeInTheDocument();
+  });
+
+  it("shows a consistent tooltip on hover over chrome buttons", () => {
+    render(<NavbarEditor />);
+    const undoBtn = screen.getByLabelText("Undo");
+    fireEvent.mouseOver(undoBtn);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Undo (Ctrl+Z)");
+    fireEvent.mouseLeave(undoBtn);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 });

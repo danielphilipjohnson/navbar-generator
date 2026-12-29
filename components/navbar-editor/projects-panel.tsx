@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
-import { X, Link2, Check } from "lucide-react";
+import { X, Link2, Check, FolderOpen, MessageSquare, LayoutTemplate, Archive } from "lucide-react";
 import type { ProjectState } from "./store";
+import { EmptyState } from "./empty-state";
+import { useToast } from "./toast";
 import {
   listProjects, saveProject, deleteProject, duplicateProject,
   listVersions, saveVersion, listComments, addComment, toggleCommentResolved,
@@ -27,7 +29,6 @@ export function ProjectsPanel({
 }) {
   const [tab, setTab] = useState<"projects" | "versions" | "comments" | "templates" | "checklist" | "snapshots" | "import">("projects");
   const [cmsJson, setCmsJson] = useState("");
-  const [cmsResult, setCmsResult] = useState<string | null>(null);
   const [figmaJson, setFigmaJson] = useState("");
   const [figmaFormat, setFigmaFormat] = useState<"tokens-plugin" | "variables-api">("tokens-plugin");
   const [projects, setProjects] = useState(listProjects());
@@ -40,6 +41,7 @@ export function ProjectsPanel({
   const [snapshotBy, setSnapshotBy] = useState("");
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
 
   const refresh = () => setProjects(listProjects());
 
@@ -54,6 +56,7 @@ export function ProjectsPanel({
     });
     refresh();
     setSelectedId(saved.id);
+    toast(`Project “${saved.name}” saved`, "success");
     setNewName("");
     setNewClient("");
   };
@@ -100,7 +103,13 @@ export function ProjectsPanel({
               Save current
             </button>
           </div>
-          {projects.length === 0 && <div style={{ fontSize: 13, color: "#9ca3af" }}>No saved projects yet. Save the current navbar as a named client project.</div>}
+          {projects.length === 0 && (
+            <EmptyState
+              icon={FolderOpen}
+              title="No saved projects yet"
+              description="Save the current navbar as a named client project using the fields above."
+            />
+          )}
           {projects.map(p => (
             <div key={p.id} onClick={() => setSelectedId(p.id)} style={{
               border: "1px solid", borderColor: selectedId === p.id ? "#6366f1" : "#e5e7eb",
@@ -116,8 +125,8 @@ export function ProjectsPanel({
               {selectedId === p.id && (
                 <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                   <button onClick={e => { e.stopPropagation(); onLoadProject(p.state); }} style={{ flex: 1, fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #c7c2f5", background: "#fff", color: "#6366f1", cursor: "pointer" }}>Load</button>
-                  <button onClick={e => { e.stopPropagation(); duplicateProject(p.id); refresh(); }} style={{ flex: 1, fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #e5e7eb", background: "#fff", color: "#374151", cursor: "pointer" }}>Duplicate</button>
-                  <button onClick={e => { e.stopPropagation(); deleteProject(p.id); refresh(); setSelectedId(null); }} aria-label={`Delete project ${p.name}`} style={{ fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #fecaca", background: "#fff", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center" }}><X size={12} /></button>
+                  <button onClick={e => { e.stopPropagation(); duplicateProject(p.id); refresh(); toast(`Project “${p.name}” duplicated`, "success"); }} style={{ flex: 1, fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #e5e7eb", background: "#fff", color: "#374151", cursor: "pointer" }}>Duplicate</button>
+                  <button onClick={e => { e.stopPropagation(); deleteProject(p.id); refresh(); setSelectedId(null); toast(`Project “${p.name}” deleted`, "info"); }} aria-label={`Delete project ${p.name}`} style={{ fontSize: 11, fontWeight: 600, padding: "5px 8px", borderRadius: 6, border: "1px solid #fecaca", background: "#fff", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center" }}><X size={12} /></button>
                 </div>
               )}
             </div>
@@ -131,7 +140,7 @@ export function ProjectsPanel({
           {shareUrl && (
             <div style={{ marginTop: 8, display: "flex", gap: 6 }}>
               <input value={shareUrl} readOnly style={{ ...inputStyle, flex: 1, fontSize: 11, fontFamily: "monospace" }} onFocus={e => e.target.select()} />
-              <button onClick={() => { navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }} style={{ fontSize: 11, fontWeight: 600, padding: "0 10px", borderRadius: 6, border: "1px solid #c7c2f5", background: "#fff", color: "#6366f1", cursor: "pointer" }}>
+              <button onClick={() => { navigator.clipboard.writeText(shareUrl); setCopied(true); toast("Share link copied to clipboard", "success"); setTimeout(() => setCopied(false), 2000); }} style={{ fontSize: 11, fontWeight: 600, padding: "0 10px", borderRadius: 6, border: "1px solid #c7c2f5", background: "#fff", color: "#6366f1", cursor: "pointer" }}>
                 {copied ? <Check size={12} style={{ display: "block" }} /> : "Copy"}
               </button>
             </div>
@@ -143,7 +152,7 @@ export function ProjectsPanel({
       {tab === "versions" && (
         <>
           <button
-            onClick={() => { if (selectedId) { saveVersion(selectedId, currentState, `v${versions.length + 1}`); refresh(); } }}
+            onClick={() => { if (selectedId) { saveVersion(selectedId, currentState, `v${versions.length + 1}`); refresh(); toast(`Version v${versions.length + 1} saved`, "success"); } }}
             style={{ width: "100%", marginBottom: 10, padding: "8px 12px", fontSize: 12, fontWeight: 600, borderRadius: 8, border: "1px dashed #6366f1", background: "#f5f3ff", color: "#6366f1", cursor: "pointer" }}
           >
             + Save version snapshot of current state
@@ -176,7 +185,9 @@ export function ProjectsPanel({
               </button>
             </div>
           ))}
-          {comments.length === 0 && <div style={{ fontSize: 13, color: "#9ca3af" }}>No comments yet.</div>}
+          {comments.length === 0 && (
+            <EmptyState icon={MessageSquare} title="No comments yet" description="Add review comments to gather client feedback on this project." />
+          )}
         </>
       )}
 
@@ -184,7 +195,7 @@ export function ProjectsPanel({
       {tab === "templates" && (
         <>
           <button
-            onClick={() => { saveSectionTemplate("Current nav items", "Saved from current editor state", currentState.items); refresh(); }}
+            onClick={() => { saveSectionTemplate("Current nav items", "Saved from current editor state", currentState.items); refresh(); toast("Section template saved", "success"); }}
             style={{ width: "100%", marginBottom: 10, padding: "8px 12px", fontSize: 12, fontWeight: 600, borderRadius: 8, border: "1px dashed #6366f1", background: "#f5f3ff", color: "#6366f1", cursor: "pointer" }}
           >
             + Save current items as section template
@@ -194,12 +205,14 @@ export function ProjectsPanel({
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: "#1a1a2e" }}>{t.name}</span>
                 <span style={{ fontSize: 11, color: "#9ca3af" }}>{t.items.length} items</span>
-                <button onClick={() => deleteSectionTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ border: "none", background: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
+                <button onClick={() => { deleteSectionTemplate(t.id); refresh(); toast(`Template “${t.name}” deleted`, "info"); }} aria-label={`Delete template ${t.name}`} style={{ border: "none", background: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
               </div>
               <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>{t.description}</div>
             </div>
           ))}
-          {templates.length === 0 && <div style={{ fontSize: 13, color: "#9ca3af" }}>No section templates saved.</div>}
+          {templates.length === 0 && (
+            <EmptyState icon={LayoutTemplate} title="No section templates saved" description="Save the current nav items as a reusable section template." />
+          )}
         </>
       )}
 
@@ -224,7 +237,7 @@ export function ProjectsPanel({
             <input value={snapshotLabel} onChange={e => setSnapshotLabel(e.target.value)} placeholder="Approval label" style={{ ...inputStyle, flex: 1 }} />
             <input value={snapshotBy} onChange={e => setSnapshotBy(e.target.value)} placeholder="Approved by" style={{ ...inputStyle, flex: 1 }} />
             <button
-              onClick={() => { if (selectedId && snapshotLabel.trim()) { createSnapshot(selectedId, snapshotLabel.trim(), snapshotBy.trim() || "Client", currentState); setSnapshotLabel(""); setSnapshotBy(""); refresh(); } }}
+              onClick={() => { if (selectedId && snapshotLabel.trim()) { createSnapshot(selectedId, snapshotLabel.trim(), snapshotBy.trim() || "Client", currentState); setSnapshotLabel(""); setSnapshotBy(""); refresh(); toast(`Snapshot “${snapshotLabel.trim()}” captured`, "success"); } }}
               style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 7, padding: "0 14px", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
             >
               Capture
@@ -239,7 +252,9 @@ export function ProjectsPanel({
               <button onClick={() => onLoadProject(s.state)} style={{ marginTop: 6, fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 6, border: "1px solid #86efac", background: "#fff", color: "#16a34a", cursor: "pointer" }}>View snapshot</button>
             </div>
           ))}
-          {snapshots.length === 0 && <div style={{ fontSize: 13, color: "#9ca3af" }}>No approval snapshots yet.</div>}
+          {snapshots.length === 0 && (
+            <EmptyState icon={Archive} title="No approval snapshots yet" description="Capture an approval snapshot to record client sign-off on a design." />
+          )}
         </>
       )}
 
@@ -260,9 +275,9 @@ export function ProjectsPanel({
               try {
                 const { items, adapter } = importCmsJson(cmsJson);
                 onImportItems(items);
-                setCmsResult(`✓ Imported ${items.length} items via ${adapter} adapter`);
+                toast(`Imported ${items.length} items via ${adapter} adapter`, "success");
               } catch (e) {
-                setCmsResult(`✗ ${e instanceof Error ? e.message : "Parse error"}`);
+                toast(e instanceof Error ? e.message : "Parse error", "error");
               }
             }}
             disabled={!cmsJson.trim()}
@@ -270,8 +285,6 @@ export function ProjectsPanel({
           >
             Import from CMS
           </button>
-          {cmsResult && <div style={{ marginTop: 6, fontSize: 12, color: cmsResult.startsWith("✓") ? "#16a34a" : "#ef4444" }}>{cmsResult}</div>}
-
           <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", margin: "20px 0 4px" }}>Import Figma design tokens</div>
           <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
             {(["tokens-plugin", "variables-api"] as const).map(f => (
@@ -292,9 +305,9 @@ export function ProjectsPanel({
               try {
                 const tokens = figmaFormat === "tokens-plugin" ? parseFigmaTokens(figmaJson) : parseFigmaVariables(figmaJson);
                 onImportTokens(tokens);
-                setCmsResult(`✓ Imported ${Object.keys(tokens.colors).length} colour tokens from Figma`);
+                toast(`Imported ${Object.keys(tokens.colors).length} colour tokens from Figma`, "success");
               } catch (e) {
-                setCmsResult(`✗ ${e instanceof Error ? e.message : "Parse error"}`);
+                toast(e instanceof Error ? e.message : "Parse error", "error");
               }
             }}
             disabled={!figmaJson.trim()}
