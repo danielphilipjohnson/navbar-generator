@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useState, useRef, useSyncExternalStore } from "react";
 import type { 
   NavItem, 
   Templates, 
@@ -456,6 +456,27 @@ export default function NavbarEditor() {
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
   const isMobile = useMediaQuery("(max-width: 860px)");
+  const [sidebarWidth, setSidebarWidth] = useState(280);
+  const resizingSidebar = useRef(false);
+
+  const startSidebarResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    resizingSidebar.current = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (ev: MouseEvent) => {
+      setSidebarWidth(Math.min(520, Math.max(200, ev.clientX)));
+    };
+    const onUp = () => {
+      resizingSidebar.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  };
 
   const loadTemplate = (key: string) => {
     setSelectedTemplate(key);
@@ -543,7 +564,7 @@ export default function NavbarEditor() {
       <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden" }}>
         {/* Left Sidebar */}
         <div style={{
-          width: isMobile ? "100%" : 280,
+          width: isMobile ? "100%" : sidebarWidth,
           maxHeight: isMobile ? "50vh" : "none",
           background: "#fff",
           borderRight: isMobile ? "none" : "1px solid #e5e7eb",
@@ -630,6 +651,22 @@ export default function NavbarEditor() {
             )}
           </div>
         </div>
+
+        {/* Sidebar resize handle */}
+        {!isMobile && (
+          <div
+            onMouseDown={startSidebarResize}
+            onMouseEnter={e => { if (!resizingSidebar.current) e.currentTarget.style.background = "#c7c2f5" }}
+            onMouseLeave={e => { if (!resizingSidebar.current) e.currentTarget.style.background = "transparent" }}
+            style={{
+              width: 6,
+              flexShrink: 0,
+              cursor: "col-resize",
+              background: "transparent",
+              transition: "background 0.15s",
+            }}
+          />
+        )}
 
         {/* Main Canvas */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
