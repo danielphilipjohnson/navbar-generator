@@ -1,5 +1,5 @@
 "use client"
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import type { 
   NavItem, 
   Templates, 
@@ -338,13 +338,13 @@ function EditPanel({ items, setItems }: EditPanelProps) {
                   marginBottom: hasChildren ? 0 : 6,
                   opacity: isDragging ? 0.4 : 1,
                   transition: "opacity 0.15s, border-color 0.15s",
-                  ...(isOver && dropPosition === "above" ? { borderTop: "2px solid #6366f1", marginTop: -1 } :
-                    isOver && dropPosition === "below" ? { borderBottom: "2px solid #6366f1", marginBottom: hasChildren ? -1 : 5 } : {}),
+                  ...(isOver && dropPosition === "above" ? { boxShadow: "inset 0 2px 0 0 #6366f1" } :
+                    isOver && dropPosition === "below" ? { boxShadow: "inset 0 -2px 0 0 #6366f1" } : {}),
                 }}
               >
                 <span style={{ fontSize: 14, color: "#c4b5fd", cursor: "grab", userSelect: "none" }} title="Drag to reorder">⠿</span>
 
-                <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: "#1a1a2e" }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: "#1a1a2e", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {item.isCta ? `🎯 ${item.label}` : item.label}
                 </span>
 
@@ -414,13 +414,25 @@ function EditPanel({ items, setItems }: EditPanelProps) {
           onChange={e => setNewLabel(e.target.value)}
           onKeyDown={e => e.key === "Enter" && addItem()}
           placeholder="Add nav item..."
-          style={{ flex: 1, padding: "8px 12px", border: "1px dashed #d1d5db", borderRadius: 8, fontSize: 14, outline: "none", color: "#374151" }}
+          style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "8px 12px", border: "1px dashed #d1d5db", borderRadius: 8, fontSize: 14, outline: "none", color: "#374151" }}
         />
-        <button onClick={addItem} style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+        <button onClick={addItem} style={{ flexShrink: 0, whiteSpace: "nowrap", background: "#6366f1", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
           + Add
         </button>
       </div>
     </div>
+  );
+}
+
+function useMediaQuery(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mql = window.matchMedia(query);
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false
   );
 }
 
@@ -431,6 +443,7 @@ export default function NavbarEditor() {
   const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 860px)");
 
   const loadTemplate = (key: string) => {
     setSelectedTemplate(key);
@@ -453,8 +466,10 @@ export default function NavbarEditor() {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "0 24px",
-        height: 52,
+        flexWrap: "wrap",
+        rowGap: 8,
+        padding: isMobile ? "10px 16px" : "0 24px",
+        minHeight: 52,
         borderBottom: "1px solid #2d2d4e",
         flexShrink: 0,
       }}>
@@ -462,8 +477,12 @@ export default function NavbarEditor() {
           <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: "-0.3px" }}>
             nav<span style={{ color: "#818cf8" }}>cms</span>
           </span>
-          <span style={{ color: "#4b5563", fontSize: 13 }}>/</span>
-          <span style={{ color: "#a0a0c0", fontSize: 13 }}>Navbar Editor</span>
+          {!isMobile && (
+            <>
+              <span style={{ color: "#4b5563", fontSize: 13 }}>/</span>
+              <span style={{ color: "#a0a0c0", fontSize: 13 }}>Navbar Editor</span>
+            </>
+          )}
         </div>
 
         <div style={{ display: "flex", gap: 6 }}>
@@ -509,15 +528,18 @@ export default function NavbarEditor() {
       </div>
 
       {/* Main Layout */}
-      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
+      <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden" }}>
         {/* Left Sidebar */}
         <div style={{
-          width: 280,
+          width: isMobile ? "100%" : 280,
+          maxHeight: isMobile ? "50vh" : "none",
           background: "#fff",
-          borderRight: "1px solid #e5e7eb",
+          borderRight: isMobile ? "none" : "1px solid #e5e7eb",
+          borderBottom: isMobile ? "1px solid #e5e7eb" : "none",
           display: "flex",
           flexDirection: "column",
           flexShrink: 0,
+          boxSizing: "border-box",
         }}>
           {/* Sidebar Tabs */}
           <div style={{
@@ -603,10 +625,12 @@ export default function NavbarEditor() {
           <div style={{
             background: "#fff",
             borderBottom: "1px solid #e5e7eb",
-            padding: "10px 20px",
+            padding: isMobile ? "10px 12px" : "10px 20px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 8,
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <div style={{
@@ -668,7 +692,7 @@ export default function NavbarEditor() {
               <div onClick={e => e.stopPropagation()}>
                 <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} />
                 <div style={{
-                  padding: "48px 60px",
+                  padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
                   fontSize: 13,
                   display: "flex",

@@ -4,11 +4,11 @@ import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 export function NavbarPreview({ items, activeMenu, setActiveMenu }: NavbarPreviewProps) {
   return (
     <div className="relative font-sans">
-      <nav className="bg-white border-b border-gray-200 px-8 flex items-center justify-between h-16 relative z-10">
-        <div className="font-extrabold text-xl text-gray-950 tracking-tighter">
+      <nav className="bg-white border-b border-gray-200 px-4 sm:px-8 flex items-center justify-between h-16 relative z-10">
+        <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
           acme<span className="text-indigo-500">.</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 overflow-x-auto">
           {items.map((item) => (
             <div key={item.id} className="relative">
               {item.isCta ? (
@@ -47,7 +47,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu }: NavbarPrevie
 
               {/* Mega Menu */}
               {activeMenu === item.id && item.type === "mega" && (
-                <div className="fixed top-[65px] left-0 right-0 bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-[60px] py-7 flex gap-[60px]">
+                <div className="fixed top-[65px] left-0 right-0 bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
                   {(item as MegaNavItem).columns?.map((col, ci) => (
                     <div key={ci}>
                       <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
