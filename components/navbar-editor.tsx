@@ -630,139 +630,224 @@ const inputStyle: React.CSSProperties = {
   background: "#fff",
 };
 
+const CATEGORY_META: Record<string, { group: string; icon: string; label: string }> = {
+  themes: { group: "Design System", icon: "🖌️", label: "Theme Presets" },
+  typography: { group: "Design System", icon: "🔤", label: "Typography" },
+  colours: { group: "Design System", icon: "🎨", label: "Colours" },
+  dimensions: { group: "Navbar", icon: "📐", label: "Layout" },
+  positioning: { group: "Navbar", icon: "↔️", label: "Appearance" },
+  borders: { group: "Navbar", icon: "⬜", label: "Borders" },
+  shadows: { group: "Navbar", icon: "🌑", label: "Shadows" },
+  behaviour: { group: "Responsive & Interaction", icon: "🖱️", label: "Behaviour" },
+  animation: { group: "Responsive & Interaction", icon: "✨", label: "Animation" },
+  accessibility: { group: "Advanced", icon: "♿", label: "Accessibility" },
+  customcss: { group: "Advanced", icon: "</>", label: "Custom CSS" },
+};
+const GROUP_ORDER = ["Design System", "Navbar", "Responsive & Interaction", "Advanced"];
+
 function DesignSettingsPanel({ appearance, onAppearanceField }: {
   appearance: AppearanceSettings;
   onAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
 }) {
-  const [category, setCategory] = useState("themes");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [preset, setPreset] = useState("Modern SaaS");
-  const active = DESIGN_CATEGORIES.find(c => c.id === category);
+  const allIds = ["themes", ...DESIGN_CATEGORIES.map(c => c.id), "accessibility", "customcss"];
+  const sections = GROUP_ORDER.map(group => ({ group, items: allIds.filter(id => CATEGORY_META[id].group === group) }));
+  const active = DESIGN_CATEGORIES.find(c => c.id === openId);
+
+  const renderField = (field: SettingField) => (
+    <div key={field.label} style={{ marginBottom: 14 }}>
+      <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
+        {field.label}
+      </label>
+      {field.type === "color" ? (
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            type="color"
+            defaultValue={field.value}
+            style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
+          />
+          <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{field.value}</span>
+        </div>
+      ) : field.type === "select" ? (
+        <select defaultValue={field.value} style={inputStyle}>
+          {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
+        </select>
+      ) : field.type === "toggle" ? (
+        <button style={{
+          ...inputStyle,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          cursor: "pointer",
+          fontWeight: 600,
+          color: "#6366f1",
+        }}>
+          {field.value}
+          <span style={{
+            width: 32, height: 18, borderRadius: 10, background: "#6366f1",
+            position: "relative", display: "inline-block",
+          }}>
+            <span style={{
+              position: "absolute", top: 2, right: 2, width: 14, height: 14,
+              borderRadius: "50%", background: "#fff",
+            }} />
+          </span>
+        </button>
+      ) : (
+        <input
+          type={field.type === "number" ? "number" : "text"}
+          {...(field.appearanceKey
+            ? {
+                value: String(appearance[field.appearanceKey]),
+                onChange: e => {
+                  const n = parseFloat(e.target.value);
+                  if (Number.isFinite(n) && n >= 0) onAppearanceField(field.appearanceKey!, n);
+                },
+              }
+            : { defaultValue: field.value, placeholder: field.placeholder })}
+          style={inputStyle}
+        />
+      )}
+    </div>
+  );
+
+  const openContent = openId === "themes" ? (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+      {THEME_PRESETS.map(p => (
+        <button
+          key={p.name}
+          onClick={() => setPreset(p.name)}
+          style={{
+            textAlign: "left",
+            cursor: "pointer",
+            border: "2px solid",
+            borderColor: preset === p.name ? p.accent : "#e5e7eb",
+            borderRadius: 10,
+            padding: 8,
+            background: "#fff",
+          }}
+        >
+          <div style={{
+            height: 30,
+            borderRadius: 6,
+            background: p.bg,
+            border: "1px solid #e5e7eb",
+            display: "flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "0 7px",
+            marginBottom: 6,
+          }}>
+            <div style={{ width: 22, height: 7, borderRadius: 4, background: p.accent }} />
+            <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+            <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
+          </div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
+        </button>
+      ))}
+    </div>
+  ) : active ? (
+    active.fields.map(renderField)
+  ) : (
+    <div style={{ fontSize: 13, color: "#9ca3af" }}>Coming soon.</div>
+  );
 
   return (
     <div>
+      {/* Flyout menu that appears over the list */}
+      {openId && (
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          background: "#fff",
+          zIndex: 10,
+          display: "flex",
+          flexDirection: "column",
+        }}>
+          <div style={{
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "12px 16px",
+            borderBottom: "1px solid #f3f4f6",
+          }}>
+            <button
+              onClick={() => setOpenId(null)}
+              aria-label="Back"
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                background: "#f4f4f8",
+                border: "none",
+                cursor: "pointer",
+                color: "#374151",
+                fontSize: 15,
+                lineHeight: 1,
+              }}
+            >
+              ‹
+            </button>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e" }}>
+              {CATEGORY_META[openId].icon} {CATEGORY_META[openId].label}
+            </span>
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
+            {openContent}
+          </div>
+        </div>
+      )}
+
       <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
         Design Settings
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 14 }}>
-        {[{ id: "themes", label: "Theme Presets", icon: "🖌️" }, ...DESIGN_CATEGORIES].map(c => (
-          <button
-            key={c.id}
-            onClick={() => setCategory(c.id)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "7px 10px",
-              borderRadius: 7,
-              cursor: "pointer",
-              border: "1px solid",
-              borderColor: category === c.id ? "#c7c2f5" : "transparent",
-              background: category === c.id ? "#f5f3ff" : "transparent",
-              color: category === c.id ? "#6366f1" : "#374151",
-              fontSize: 13,
-              fontWeight: 600,
-              textAlign: "left",
-            }}
-          >
-            <span>{c.icon}</span> {c.label}
-          </button>
-        ))}
-      </div>
-
-      {category === "themes" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {THEME_PRESETS.map(p => (
-            <button
-              key={p.name}
-              onClick={() => setPreset(p.name)}
-              style={{
-                textAlign: "left",
-                cursor: "pointer",
-                border: "2px solid",
-                borderColor: preset === p.name ? p.accent : "#e5e7eb",
-                borderRadius: 10,
-                padding: 8,
-                background: "#fff",
-              }}
-            >
-              <div style={{
-                height: 30,
-                borderRadius: 6,
-                background: p.bg,
-                border: "1px solid #e5e7eb",
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                padding: "0 7px",
-                marginBottom: 6,
-              }}>
-                <div style={{ width: 22, height: 7, borderRadius: 4, background: p.accent }} />
-                <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
-                <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
-              </div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
-            </button>
-          ))}
-        </div>
-      ) : active ? (
-        active.fields.map(field => (
-          <div key={field.label} style={{ marginBottom: 14 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-              {field.label}
-            </label>
-            {field.type === "color" ? (
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <input
-                  type="color"
-                  defaultValue={field.value}
-                  style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }}
-                />
-                <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{field.value}</span>
-              </div>
-            ) : field.type === "select" ? (
-              <select defaultValue={field.value} style={inputStyle}>
-                {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : field.type === "toggle" ? (
-              <button style={{
-                ...inputStyle,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                cursor: "pointer",
-                fontWeight: 600,
-                color: "#6366f1",
-              }}>
-                {field.value}
-                <span style={{
-                  width: 32, height: 18, borderRadius: 10, background: "#6366f1",
-                  position: "relative", display: "inline-block",
-                }}>
-                  <span style={{
-                    position: "absolute", top: 2, right: 2, width: 14, height: 14,
-                    borderRadius: "50%", background: "#fff",
-                  }} />
-                </span>
-              </button>
-            ) : (
-              <input
-                type={field.type === "number" ? "number" : "text"}
-                {...(field.appearanceKey
-                  ? {
-                      value: String(appearance[field.appearanceKey]),
-                      onChange: e => {
-                        const n = parseFloat(e.target.value);
-                        if (Number.isFinite(n) && n >= 0) onAppearanceField(field.appearanceKey!, n);
-                      },
-                    }
-                  : { defaultValue: field.value, placeholder: field.placeholder })}
-                style={inputStyle}
-              />
-            )}
+      {sections.map(section => (
+        <div key={section.group} style={{ marginBottom: 14 }}>
+          <div style={{
+            fontSize: 10,
+            fontWeight: 700,
+            color: "#9ca3af",
+            textTransform: "uppercase",
+            letterSpacing: "0.08em",
+            marginBottom: 4,
+            paddingLeft: 10,
+          }}>
+            {section.group}
           </div>
-        ))
-      ) : null}
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {section.items.map(id => (
+              <button
+                key={id}
+                onClick={() => setOpenId(id)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  width: "100%",
+                  padding: "7px 10px",
+                  borderRadius: 7,
+                  cursor: "pointer",
+                  border: "none",
+                  background: "transparent",
+                  color: "#374151",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  textAlign: "left",
+                }}
+                onMouseEnter={e => { e.currentTarget.style.background = "#f9fafb" }}
+                onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
+              >
+                <span>{CATEGORY_META[id].icon}</span>
+                <span style={{ flex: 1 }}>{CATEGORY_META[id].label}</span>
+                <span style={{ color: "#c4b5fd", fontSize: 13 }}>›</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -1157,6 +1242,7 @@ export default function NavbarEditor() {
 
         {/* Left Sidebar — in-flow on desktop, overlay drawer on mobile */}
         <div style={{
+          position: "relative",
           width: isMobile ? "100%" : sidebarWidth,
           maxHeight: isMobile ? "50vh" : "none",
           background: "#fff",
