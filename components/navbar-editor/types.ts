@@ -102,6 +102,8 @@ export interface NavbarPreviewProps {
   activeMenu: string | null;
   setActiveMenu: (id: string | null) => void;
   appearance: AppearanceSettings;
+  selectedId?: string | null;
+  onSelectItem?: (id: string) => void;
 }
 
 export interface StructureNodeProps {
@@ -119,19 +121,29 @@ export interface InlineFieldProps {
 export interface DropdownEditorProps {
   item: DropdownNavItem;
   onUpdate: (item: DropdownNavItem) => void;
-  onBack: () => void;
+  onBack?: () => void;
 }
 
 export interface MegaMenuEditorProps {
   item: MegaNavItem;
   onUpdate: (item: MegaNavItem) => void;
-  onBack: () => void;
+  onBack?: () => void;
+}
+
+export interface InspectorPanelProps {
+  item: NavItem;
+  onUpdate: (item: NavItem) => void;
+  onChangeType: (id: string, newType: string) => void;
+  onDelete: (id: string) => void;
+  onClose: () => void;
 }
 
 export interface EditPanelProps {
   items: NavItem[];
   setItems: React.Dispatch<React.SetStateAction<NavItem[]>>;
   template: string;
+  selectedId: string | null;
+  onSelectItem: (id: string | null) => void;
 }
 
 export interface CodePreviewSheetProps {

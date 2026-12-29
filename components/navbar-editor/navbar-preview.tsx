@@ -2,7 +2,7 @@ import type * as React from "react";
 import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem }: NavbarPreviewProps) {
   const { logo, brandColor, fontSize, height, unit } = appearance;
   const sized = `${fontSize}${unit}`;
   const navHeight = `${height}${unit}`;
@@ -35,22 +35,28 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
         <div className="flex items-center gap-4 overflow-x-auto">
           {items.map((item) => (
             <div key={item.id} className="relative">
+              {selectedId === item.id && (
+                <span className="absolute -top-[22px] left-0 bg-indigo-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-20 whitespace-nowrap pointer-events-none">
+                  {item.label}
+                </span>
+              )}
               {item.isCta && item.type === "link" ? (
                 <button
+                  onClick={() => onSelectItem?.(item.id)}
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: brandColor, fontSize: sized }}
+                  style={{ backgroundColor: brandColor, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                 </button>
               ) : (
                 <button
-                  onClick={(e) => toggleMenu(e, item.id)}
+                  onClick={(e) => { toggleMenu(e, item.id); onSelectItem?.(item.id); }}
                   className={`border-none rounded-md px-[14px] py-2 font-medium cursor-pointer flex items-center gap-1 transition-colors ${
                     activeMenu === item.id
                       ? "bg-indigo-50 text-gray-900"
                       : "bg-transparent text-gray-900 hover:bg-gray-50"
                   }`}
-                  style={{ fontSize: sized }}
+                  style={{ fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                   {(item.type === "dropdown" || item.type === "mega") && (

@@ -80,12 +80,14 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
 
   return (
     <div>
-      <button 
-        onClick={onBack} 
-        className="bg-transparent border-none cursor-pointer text-[12px] text-indigo-500 font-bold pb-3 flex items-center gap-1 hover:text-indigo-600 transition-colors"
-      >
-        ← Back
-      </button>
+      {onBack && (
+        <button
+          onClick={onBack}
+          className="bg-transparent border-none cursor-pointer text-[12px] text-indigo-500 font-bold pb-3 flex items-center gap-1 hover:text-indigo-600 transition-colors"
+        >
+          ← Back
+        </button>
+      )}
       <div className="text-sm font-bold text-gray-900 mb-0.5">⊞ {item.label}</div>
       <div className="text-[11px] text-gray-400 mb-3.5">Mega menu columns & links</div>
 

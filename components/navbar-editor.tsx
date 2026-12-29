@@ -7,6 +7,7 @@ import type {
   MegaNavItem,
   StructureNodeProps,
   EditPanelProps,
+  InspectorPanelProps,
   ExportedNavItem,
   AppearanceSettings
 } from "./navbar-editor/types";
@@ -330,32 +331,16 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
 }
 
 // ── Main edit panel ────────────────────────────────────────────
-function EditPanel({ items, setItems }: EditPanelProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null); // item being drilled into
+function EditPanel({ items, setItems, selectedId, onSelectItem }: EditPanelProps) {
   const [newLabel, setNewLabel] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<"above" | "below" | null>(null);
 
-  const changeItemType = (id: string, newType: string) => {
-    setItems(prev => prev.map(item => {
-      if (item.id !== id) return item;
-      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta && newType === "link" ? { isCta: true as const } : {}) };
-      if (newType === "dropdown") {
-        const children = "children" in item && item.children ? item.children : [{ id: `${id}-1`, label: "New Link", href: "/new-link" }];
-        return { ...base, type: "dropdown" as const, children };
-      }
-      if (newType === "mega") {
-        const columns = "columns" in item && item.columns ? item.columns : [{ heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }];
-        return { ...base, type: "mega" as const, columns };
-      }
-      return { ...base, type: "link" as const };
-    }));
+  const removeItem = (id: string) => {
+    setItems(prev => prev.filter(item => item.id !== id));
+    if (selectedId === id) onSelectItem(null);
   };
-  const updateItemFull = (updated: NavItem) => {
-    setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
-  };
-  const removeItem = (id: string) => setItems(prev => prev.filter(item => item.id !== id));
   const addItem = () => {
     if (!newLabel.trim()) return;
     setItems(prev => [...prev, { id: Date.now().toString(), label: newLabel, href: `/${newLabel.toLowerCase().replace(/\s+/g, "-")}`, type: "link" }]);
@@ -394,25 +379,6 @@ function EditPanel({ items, setItems }: EditPanelProps) {
   };
   const handleDragEnd = () => { setDragId(null); setDragOverId(null); setDropPosition(null); };
 
-  // ── Drill-in view ──
-  const expandedItem = items.find(i => i.id === expandedId);
-  if (expandedItem) {
-    if (expandedItem.type === "mega") {
-      return (
-        <div style={{ padding: "0 4px" }}>
-          <MegaMenuEditor item={expandedItem as MegaNavItem} onUpdate={(updated) => updateItemFull(updated)} onBack={() => setExpandedId(null)} />
-        </div>
-      );
-    }
-    if (expandedItem.type === "dropdown") {
-      return (
-        <div style={{ padding: "0 4px" }}>
-          <DropdownEditor item={expandedItem as DropdownNavItem} onUpdate={(updated) => updateItemFull(updated)} onBack={() => setExpandedId(null)} />
-        </div>
-      );
-    }
-  }
-
   // ── List view ──
   return (
     <div style={{ padding: "0 4px" }}>
@@ -420,12 +386,14 @@ function EditPanel({ items, setItems }: EditPanelProps) {
         {items.map((item) => {
           const isDragging = dragId === item.id;
           const isOver = dragOverId === item.id;
+          const isSelected = selectedId === item.id;
           const hasChildren = item.type === "mega" || item.type === "dropdown";
 
           return (
             <div key={item.id}>
               <div
                 draggable
+                onClick={() => onSelectItem(isSelected ? null : item.id)}
                 onDragStart={e => handleDragStart(e, item.id)}
                 onDragOver={e => handleDragOver(e, item.id)}
                 onDrop={e => handleDrop(e, item.id)}
@@ -435,13 +403,14 @@ function EditPanel({ items, setItems }: EditPanelProps) {
                   alignItems: "center",
                   gap: 8,
                   padding: "8px 10px",
-                  background: isDragging ? "#f0edff" : "#fff",
+                  background: isSelected ? "#f5f3ff" : isDragging ? "#f0edff" : "#fff",
                   border: "1px solid",
-                  borderColor: isDragging ? "#a5b4fc" : "#e5e7eb",
+                  borderColor: isSelected ? "#6366f1" : isDragging ? "#a5b4fc" : "#e5e7eb",
                   borderRadius: hasChildren ? "8px 8px 0 0" : 8,
                   marginBottom: hasChildren ? 0 : 6,
                   opacity: isDragging ? 0.4 : 1,
-                  transition: "opacity 0.15s, border-color 0.15s",
+                  cursor: "pointer",
+                  transition: "opacity 0.15s, border-color 0.15s, background 0.15s",
                   ...(isOver && dropPosition === "above" ? { boxShadow: "inset 0 2px 0 0 #6366f1" } :
                     isOver && dropPosition === "below" ? { boxShadow: "inset 0 -2px 0 0 #6366f1" } : {}),
                 }}
@@ -452,38 +421,31 @@ function EditPanel({ items, setItems }: EditPanelProps) {
                   {item.isCta ? `🎯 ${item.label}` : item.label}
                 </span>
 
-                <select
-                  value={item.type}
-                  onChange={e => changeItemType(item.id, e.target.value)}
-                  style={{ fontSize: 11, border: "1px solid #e5e7eb", borderRadius: 5, padding: "3px 6px", color: "#6b7280", background: "#fff" }}
-                >
-                  <option value="link">Link</option>
-                  <option value="dropdown">Dropdown</option>
-                  <option value="mega">Mega</option>
-                </select>
+                <span style={{
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: typeColor[item.type] || "#6b7280",
+                  background: `${typeColor[item.type] || "#6b7280"}18`,
+                  padding: "2px 7px",
+                  borderRadius: 20,
+                  letterSpacing: "0.04em",
+                }}>
+                  {item.isCta ? "cta" : item.type}
+                </span>
 
-                {hasChildren ? (
-                  <button
-                    onClick={() => setExpandedId(item.id)}
-                    title="Edit sub-links"
-                    style={{ background: "#f0edff", border: "1px solid #c4b5fd", borderRadius: 5, cursor: "pointer", color: "#6366f1", fontSize: 12, fontWeight: 700, padding: "3px 8px" }}
-                  >
-                    Edit ›
-                  </button>
-                ) : (
-                  <div style={{ width: 44 }} />
-                )}
+                <span style={{ color: "#c4b5fd", fontSize: 13 }}>›</span>
 
-                <button onClick={() => removeItem(item.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#fca5a5", fontSize: 14 }}>✕</button>
+                <button onClick={e => { e.stopPropagation(); removeItem(item.id); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#fca5a5", fontSize: 14 }}>✕</button>
               </div>
 
               {/* Sub-link preview strip */}
               {hasChildren && (
                 <div
-                  onClick={() => setExpandedId(item.id)}
+                  onClick={() => onSelectItem(item.id)}
                   style={{
-                    background: "#f8f7ff",
-                    border: "1px solid #e0e0f8",
+                    background: isSelected ? "#ede9fe" : "#f8f7ff",
+                    border: "1px solid",
+                    borderColor: isSelected ? "#c7c2f5" : "#e0e0f8",
                     borderTop: "none",
                     borderRadius: "0 0 8px 8px",
                     padding: "6px 12px 7px 34px",
@@ -493,8 +455,8 @@ function EditPanel({ items, setItems }: EditPanelProps) {
                     flexWrap: "wrap",
                     gap: "4px 10px",
                   }}
-                  onMouseEnter={e => e.currentTarget.style.background = "#ede9fe"}
-                  onMouseLeave={e => e.currentTarget.style.background = "#f8f7ff"}
+                  onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = "#ede9fe" }}
+                  onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = "#f8f7ff" }}
                 >
                   {item.type === "mega"
                     ? (item as MegaNavItem).columns?.flatMap(c => c.links).map((l, i, arr) => (
@@ -762,6 +724,130 @@ function DesignSettingsPanel() {
   );
 }
 
+const typeColor: Record<string, string> = {
+  link: "#6b7280",
+  dropdown: "#8b5cf6",
+  mega: "#6366f1",
+};
+
+function InspectorPanel({ item, onUpdate, onChangeType, onDelete, onClose }: InspectorPanelProps) {
+  return (
+    <div style={{ padding: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+        <span style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          Inspector
+        </span>
+        <button
+          onClick={onClose}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af", fontSize: 14 }}
+        >
+          ✕
+        </button>
+      </div>
+
+      <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a2e", marginBottom: 6 }}>
+        {item.isCta ? `🎯 ${item.label}` : item.label}
+      </div>
+      <span style={{
+        fontSize: 10,
+        fontWeight: 600,
+        color: typeColor[item.type] || "#6b7280",
+        background: `${typeColor[item.type] || "#6b7280"}18`,
+        padding: "2px 7px",
+        borderRadius: 20,
+        letterSpacing: "0.04em",
+      }}>
+        {item.type}
+      </span>
+
+      <div style={{ marginTop: 16, borderTop: "1px solid #f3f4f6", paddingTop: 12 }}>
+        <div style={{ marginBottom: 12 }}>
+          <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>Label</label>
+          <input
+            value={item.label}
+            onChange={e => onUpdate({ ...item, label: e.target.value })}
+            style={inputStyle}
+          />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>URL</label>
+          <input
+            value={item.href}
+            onChange={e => onUpdate({ ...item, href: e.target.value })}
+            placeholder="/path"
+            style={inputStyle}
+          />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>Type</label>
+          <select
+            value={item.type}
+            onChange={e => onChangeType(item.id, e.target.value)}
+            style={inputStyle}
+          >
+            <option value="link">Link</option>
+            <option value="dropdown">Dropdown</option>
+            <option value="mega">Mega menu</option>
+          </select>
+        </div>
+        <button
+          onClick={() => onUpdate({ ...item, isCta: !item.isCta })}
+          style={{
+            ...inputStyle,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            cursor: "pointer",
+            fontWeight: 600,
+            color: item.isCta ? "#6366f1" : "#374151",
+            marginBottom: 12,
+          }}
+        >
+          CTA button
+          <span style={{
+            width: 32, height: 18, borderRadius: 10, background: item.isCta ? "#6366f1" : "#d1d5db",
+            position: "relative", display: "inline-block", transition: "background 0.15s",
+          }}>
+            <span style={{
+              position: "absolute", top: 2, left: item.isCta ? 16 : 2, width: 14, height: 14,
+              borderRadius: "50%", background: "#fff", transition: "left 0.15s",
+            }} />
+          </span>
+        </button>
+      </div>
+
+      {item.type === "dropdown" && (
+        <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: 4 }}>
+          <DropdownEditor item={item} onUpdate={onUpdate} />
+        </div>
+      )}
+      {item.type === "mega" && (
+        <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: 4 }}>
+          <MegaMenuEditor item={item} onUpdate={onUpdate} />
+        </div>
+      )}
+
+      <button
+        onClick={() => onDelete(item.id)}
+        style={{
+          width: "100%",
+          marginTop: 16,
+          padding: "8px 12px",
+          background: "#fff",
+          border: "1px solid #fecaca",
+          borderRadius: 8,
+          color: "#ef4444",
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: "pointer",
+        }}
+      >
+        Delete item
+      </button>
+    </div>
+  );
+}
+
 export default function NavbarEditor() {
   const [selectedTemplate, setSelectedTemplate] = useState<string>("mega");
   const [view, setView] = useState("preview");
@@ -769,6 +855,27 @@ export default function NavbarEditor() {
   const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedItem = items.find(i => i.id === selectedId) ?? null;
+
+  const updateItemFull = (updated: NavItem) => {
+    setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
+  };
+  const changeItemType = (id: string, newType: string) => {
+    setItems(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      const base = { id: item.id, label: item.label, href: item.href, ...(item.isCta && newType === "link" ? { isCta: true as const } : {}) };
+      if (newType === "dropdown") {
+        const children = "children" in item && item.children ? item.children : [{ id: `${id}-1`, label: "New Link", href: "/new-link" }];
+        return { ...base, type: "dropdown" as const, children };
+      }
+      if (newType === "mega") {
+        const columns = "columns" in item && item.columns ? item.columns : [{ heading: "New Section", links: [{ label: "Link", href: "/link", desc: "" }] }];
+        return { ...base, type: "mega" as const, columns };
+      }
+      return { ...base, type: "link" as const };
+    }));
+  };
   const [appearance] = useState<AppearanceSettings>({
     logo: "acme.",
     brandColor: "#6366f1",
@@ -804,6 +911,7 @@ export default function NavbarEditor() {
     setSelectedTemplate(key);
     setItems(TEMPLATES[key].items);
     setActiveMenu(null);
+    setSelectedId(null);
   };
 
   return (
@@ -883,7 +991,7 @@ export default function NavbarEditor() {
       </div>
 
       {/* Main Layout */}
-      <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden" }}>
+      <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden", position: "relative" }}>
         {/* Left Sidebar */}
         <div style={{
           width: isMobile ? "100%" : sidebarWidth,
@@ -930,7 +1038,7 @@ export default function NavbarEditor() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
                   Nav Items
                 </div>
-                <EditPanel items={items} setItems={setItems} template={selectedTemplate} />
+                <EditPanel items={items} setItems={setItems} template={selectedTemplate} selectedId={selectedId} onSelectItem={setSelectedId} />
               </>
             ) : (
               <DesignSettingsPanel />
@@ -1025,7 +1133,7 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={setSelectedId} />
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
@@ -1097,12 +1205,36 @@ export default function NavbarEditor() {
             )}
           </div>
         </div>
+
+        {/* Right inspector — selected element properties */}
+        {selectedItem && (
+          <div
+            style={{
+              ...(isMobile
+                ? { position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 100%)", zIndex: 50, boxShadow: "-8px 0 30px rgba(0,0,0,0.12)" }
+                : { width: 300, flexShrink: 0, borderLeft: "1px solid #e5e7eb", boxShadow: "-4px 0 20px rgba(0,0,0,0.04)" }),
+              background: "#fff",
+              overflowY: "auto",
+            }}
+          >
+            <InspectorPanel
+              item={selectedItem}
+              onUpdate={updateItemFull}
+              onChangeType={changeItemType}
+              onDelete={(id) => {
+                setItems(prev => prev.filter(i => i.id !== id));
+                setSelectedId(null);
+              }}
+              onClose={() => setSelectedId(null)}
+            />
+          </div>
+        )}
       </div>
 
-      <CodePreviewSheet 
-        open={showCodeSheet} 
-        onOpenChange={setShowCodeSheet} 
-        code={generateNavCode(items)} 
+      <CodePreviewSheet
+        open={showCodeSheet}
+        onOpenChange={setShowCodeSheet}
+        code={generateNavCode(items)}
         items={stripIds(items)}
       />
     </div>
