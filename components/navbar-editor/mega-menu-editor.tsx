@@ -1,9 +1,13 @@
 import type * as React from "react";
+import { useState } from "react";
 import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem } from "./types";
 import { InlineField } from "./inline-field";
 
 export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) {
   const columns = item.columns || [];
+  const [collapsedCols, setCollapsedCols] = useState<Record<number, boolean>>({});
+  const [gridOpen, setGridOpen] = useState(true);
+  const [featuredOpen, setFeaturedOpen] = useState(true);
 
   const updateColumn = (ci: number, field: keyof MegaMenuColumn, val: string) => {
     const updated = columns.map((c, i) => i === ci ? { ...c, [field]: val } : c);
@@ -95,6 +99,13 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
         <div key={ci} className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-2 mb-3 transition-colors">
           {/* Column header */}
           <div className="flex items-center gap-2 mb-2.5">
+            <button
+              onClick={() => setCollapsedCols(prev => ({ ...prev, [ci]: !prev[ci] }))}
+              title={collapsedCols[ci] ? "Expand column" : "Collapse column"}
+              className="bg-transparent border-none cursor-pointer text-gray-400 text-xs w-4 shrink-0 self-start mt-1 hover:text-gray-600 transition-colors"
+            >
+              {collapsedCols[ci] ? "▸" : "▾"}
+            </button>
             <div className="flex-1">
               <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column Heading</div>
               <input
@@ -116,7 +127,7 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
           </div>
 
           {/* Links */}
-          {col.links.map((link, li) => (
+          {!collapsedCols[ci] && col.links.map((link, li) => (
             <div key={li} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm transition-colors">
               <div className="flex justify-between items-center mb-1">
                 <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Link {li + 1}</span>
@@ -134,12 +145,22 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             </div>
           ))}
 
-          <button 
-            onClick={() => addLink(ci)} 
-            className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
-          >
-            + Add Link
-          </button>
+          {!collapsedCols[ci] && (
+            <>
+              <button
+                onClick={() => addLink(ci)}
+                className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
+              >
+                + Add Link
+              </button>
+              <button
+                onClick={() => removeColumn(ci)}
+                className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all"
+              >
+                ✕ Remove column
+              </button>
+            </>
+          )}
         </div>
       ))}
 
@@ -152,10 +173,13 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
 
       {/* Icon grid */}
       <div className="mt-4 border-t border-indigo-100 pt-3">
-        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
-          Icon grid
-        </div>
-        {item.grid ? (
+        <button
+          onClick={() => setGridOpen(o => !o)}
+          className="w-full flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 bg-transparent border-none cursor-pointer text-left hover:text-gray-600 transition-colors"
+        >
+          <span>{gridOpen ? "▾" : "▸"}</span> Icon grid
+        </button>
+        {gridOpen && (item.grid ? (
           <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
             <InlineField label="Grid heading" value={item.grid.heading || ""} onChange={v => setGrid({ heading: v, items: item.grid?.items || [] })} placeholder="e.g. Products (optional)" />
             {(item.grid.items || []).map((g, gi) => (
@@ -195,15 +219,18 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
           >
             + Add icon grid
           </button>
-        )}
+        ))}
       </div>
 
       {/* Featured card */}
       <div className="mt-4 border-t border-indigo-100 pt-3">
-        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
-          Featured card (right side)
-        </div>
-        {item.featured ? (
+        <button
+          onClick={() => setFeaturedOpen(o => !o)}
+          className="w-full flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 bg-transparent border-none cursor-pointer text-left hover:text-gray-600 transition-colors"
+        >
+          <span>{featuredOpen ? "▾" : "▸"}</span> Featured card (right side)
+        </button>
+        {featuredOpen && (item.featured ? (
           <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
             <InlineField label="Badge" value={item.featured.badge || ""} onChange={v => setFeatured("badge", v)} placeholder="e.g. New!" />
             <InlineField label="Image URL" value={item.featured.image || ""} onChange={v => setFeatured("image", v)} placeholder="https://… (optional)" />
@@ -226,7 +253,7 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
           >
             + Add featured card
           </button>
-        )}
+        ))}
       </div>
     </div>
   );

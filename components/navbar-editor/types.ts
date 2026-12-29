@@ -104,6 +104,7 @@ export interface NavbarPreviewProps {
   appearance: AppearanceSettings;
   selectedId?: string | null;
   onSelectItem?: (id: string) => void;
+  onAddItemAt?: (index: number) => void;
   interactionMode: "edit" | "preview";
 }
 
