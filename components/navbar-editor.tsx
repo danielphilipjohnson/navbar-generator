@@ -7,7 +7,7 @@ import { historyReducer, initHistory, createInitialState, defaultAppearance, act
 import { saveDraft, loadDraft } from "./navbar-editor/autosave";
 import { downloadProject, importProjectFile } from "./navbar-editor/project-io";
 import { TEMPLATES } from "./navbar-editor/templates";
-import { generateNavCode, stripIds } from "./navbar-editor/code-gen";
+import { stripIds } from "./navbar-editor/code-gen";
 import { StructureNode } from "./navbar-editor/structure-node";
 import { EditPanel } from "./navbar-editor/edit-panel";
 import { useMediaQuery } from "./navbar-editor/use-media-query";
@@ -657,8 +657,9 @@ export default function NavbarEditor() {
       <CodePreviewSheet
         open={showCodeSheet}
         onOpenChange={setShowCodeSheet}
-        code={generateNavCode(items, appearance, mappings)}
-        items={stripIds(items)}
+        items={items}
+        appearance={appearance}
+        mappings={mappings}
       />
     </div>
   );
