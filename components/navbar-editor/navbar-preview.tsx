@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
 export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: NavbarPreviewProps) {
@@ -7,6 +8,16 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
   const navHeight = `${height}${unit}`;
   const logoDot = logo.endsWith(".") ? "." : "";
   const logoBase = logoDot ? logo.slice(0, -1) : logo;
+  const [dropdownLeft, setDropdownLeft] = useState<number | null>(null);
+
+  const toggleMenu = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
+    if (activeMenu === id) {
+      setActiveMenu(null);
+      return;
+    }
+    setDropdownLeft(e.currentTarget.getBoundingClientRect().left);
+    setActiveMenu(id);
+  };
 
   return (
     <div className="relative font-sans">
@@ -30,7 +41,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
                 </button>
               ) : (
                 <button
-                  onClick={() => setActiveMenu(activeMenu === item.id ? null : item.id)}
+                  onClick={(e) => toggleMenu(e, item.id)}
                   className={`border-none rounded-md px-[14px] py-2 font-medium cursor-pointer flex items-center gap-1 transition-colors ${
                     activeMenu === item.id
                       ? "bg-indigo-50 text-gray-900"
@@ -45,9 +56,12 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
                 </button>
               )}
 
-              {/* Dropdown */}
-              {activeMenu === item.id && item.type === "dropdown" && (
-                <div className="absolute top-[calc(100%+8px)] left-0 bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]">
+              {/* Dropdown — fixed so the links row's overflow-x-auto can't clip it */}
+              {activeMenu === item.id && item.type === "dropdown" && dropdownLeft !== null && (
+                <div
+                  className="fixed bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
+                  style={{ top: `calc(${navHeight} + 9px)`, left: dropdownLeft }}
+                >
                   {(item as DropdownNavItem).children?.map((child) => (
                     <div
                       key={child.id}
