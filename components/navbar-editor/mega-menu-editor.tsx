@@ -134,11 +134,17 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             </div>
           ))}
 
-          <button 
-            onClick={() => addLink(ci)} 
+          <button
+            onClick={() => addLink(ci)}
             className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
           >
             + Add Link
+          </button>
+          <button
+            onClick={() => removeColumn(ci)}
+            className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all"
+          >
+            ✕ Remove column
           </button>
         </div>
       ))}
