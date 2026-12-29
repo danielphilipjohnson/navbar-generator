@@ -101,6 +101,8 @@ export interface AppearanceSettings {
   height: number;
   unit: UnitType;
   padding: number;
+  paddingY: number;
+  margin: number;
 }
 
 // Component Prop Interfaces
