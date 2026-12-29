@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
 
 export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: NavbarPreviewProps) {
@@ -8,6 +8,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
   const navHeight = `${height}${unit}`;
   const logoDot = logo.endsWith(".") ? "." : "";
   const logoBase = logoDot ? logo.slice(0, -1) : logo;
+  const rootRef = useRef<HTMLDivElement>(null);
   const [dropdownLeft, setDropdownLeft] = useState<number | null>(null);
 
   const toggleMenu = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
@@ -15,12 +16,14 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
       setActiveMenu(null);
       return;
     }
-    setDropdownLeft(e.currentTarget.getBoundingClientRect().left);
+    const root = rootRef.current?.getBoundingClientRect();
+    const btn = e.currentTarget.getBoundingClientRect();
+    setDropdownLeft(root ? btn.left - root.left : 0);
     setActiveMenu(id);
   };
 
   return (
-    <div className="relative font-sans">
+    <div ref={rootRef} className="relative font-sans">
       <nav
         className="bg-white border-b border-gray-200 px-4 sm:px-8 flex items-center justify-between relative z-10"
         style={{ height: navHeight }}
@@ -56,54 +59,60 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
                 </button>
               )}
 
-              {/* Dropdown — fixed so the links row's overflow-x-auto can't clip it */}
-              {activeMenu === item.id && item.type === "dropdown" && dropdownLeft !== null && (
-                <div
-                  className="fixed bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
-                  style={{ top: `calc(${navHeight} + 9px)`, left: dropdownLeft }}
-                >
-                  {(item as DropdownNavItem).children?.map((child) => (
-                    <div
-                      key={child.id}
-                      className="px-4 py-2.5 text-sm text-gray-700 cursor-pointer border-b border-gray-100 last:border-none font-medium hover:bg-gray-50 transition-colors"
-                    >
-                      {child.label}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Mega Menu */}
-              {activeMenu === item.id && item.type === "mega" && (
-                <div
-                  className="fixed left-0 right-0 bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto"
-                  style={{ top: `calc(${navHeight} + 1px)` }}
-                >
-                  {(item as MegaNavItem).columns?.map((col, ci) => (
-                    <div key={ci}>
-                      <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
-                        {col.heading}
-                      </div>
-                      {col.links.map((link, li) => (
-                        <div key={li} className="mb-2.5 cursor-pointer group">
-                          <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors">
-                            {link.label}
-                          </div>
-                          {link.desc && (
-                            <div className="text-xs text-gray-500 mt-0.5 group-hover:text-gray-600 transition-colors">
-                              {link.desc}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           ))}
         </div>
       </nav>
+
+      {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
+      {(() => {
+        const dd = items.find(i => i.id === activeMenu && i.type === "dropdown") as DropdownNavItem | undefined;
+        if (!dd || dropdownLeft === null) return null;
+        return (
+          <div
+            className="absolute top-[calc(100%+8px)] bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
+            style={{ left: dropdownLeft }}
+          >
+            {dd.children?.map((child) => (
+              <div
+                key={child.id}
+                className="px-4 py-2.5 text-sm text-gray-700 cursor-pointer border-b border-gray-100 last:border-none font-medium hover:bg-gray-50 transition-colors"
+              >
+                {child.label}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
+      {/* Mega Menu — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
+      {(() => {
+        const mega = items.find(i => i.id === activeMenu && i.type === "mega") as MegaNavItem | undefined;
+        if (!mega) return null;
+        return (
+          <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
+            {mega.columns?.map((col, ci) => (
+              <div key={ci}>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+                  {col.heading}
+                </div>
+                {col.links.map((link, li) => (
+                  <div key={li} className="mb-2.5 cursor-pointer group">
+                    <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors">
+                      {link.label}
+                    </div>
+                    {link.desc && (
+                      <div className="text-xs text-gray-500 mt-0.5 group-hover:text-gray-600 transition-colors">
+                        {link.desc}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
     </div>
   );
 }
