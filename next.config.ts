@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: "export",
+  basePath: "/navbar-generator",
+  assetPrefix: "/navbar-generator/",
 };
 
 export default nextConfig;
