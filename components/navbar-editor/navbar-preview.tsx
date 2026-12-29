@@ -115,6 +115,59 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
                 ))}
               </div>
             ))}
+            {mega.grid && mega.grid.items.length > 0 && (
+              <div className="w-full">
+                {mega.grid.heading && (
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
+                    {mega.grid.heading}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
+                  {mega.grid.items.map((g, gi) => (
+                    <div key={gi} className="cursor-pointer group">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="w-7 h-7 rounded-md bg-indigo-50 flex items-center justify-center text-sm shrink-0">
+                          {g.icon || "🔹"}
+                        </span>
+                        <span className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors">
+                          {g.title}
+                        </span>
+                      </div>
+                      {g.desc && (
+                        <div className="text-xs text-gray-500 leading-snug pl-9">{g.desc}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {mega.featured && (
+              <div
+                className="w-[280px] shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden"
+                style={{ background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}
+              >
+                {mega.featured.badge && (
+                  <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">
+                    {mega.featured.badge}
+                  </span>
+                )}
+                {mega.featured.image && (
+                  <div
+                    className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center"
+                    style={{ backgroundImage: `url(${mega.featured.image})` }}
+                  />
+                )}
+                <div className="text-lg font-bold leading-snug mb-1">{mega.featured.title}</div>
+                {mega.featured.desc && (
+                  <div className="text-sm text-white/80 mb-4 leading-snug">{mega.featured.desc}</div>
+                )}
+                {mega.featured.ctaLabel && (
+                  <span className="mt-auto inline-flex items-center justify-center gap-1 bg-white text-gray-900 text-sm font-semibold rounded-lg px-4 py-2 self-start cursor-pointer">
+                    {mega.featured.ctaLabel} →
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         );
       })()}

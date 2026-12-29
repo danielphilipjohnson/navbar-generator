@@ -38,9 +38,33 @@ export interface MegaMenuColumn {
   links: MegaMenuLink[];
 }
 
+export interface MegaMenuFeatured {
+  badge?: string;
+  image?: string;
+  title: string;
+  desc?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  bg?: string;
+}
+
+export interface MegaMenuGridItem {
+  icon?: string;
+  title: string;
+  desc?: string;
+  href?: string;
+}
+
+export interface MegaMenuGrid {
+  heading?: string;
+  items: MegaMenuGridItem[];
+}
+
 export interface MegaNavItem extends BaseNavItem {
   type: 'mega';
   columns: MegaMenuColumn[];
+  featured?: MegaMenuFeatured;
+  grid?: MegaMenuGrid;
 }
 
 export type NavItem = SimpleNavItem | DropdownNavItem | MegaNavItem;
