@@ -42,6 +42,13 @@ export interface MegaNavItem extends BaseNavItem {
 
 export type NavItem = SimpleNavItem | DropdownNavItem | MegaNavItem;
 
+export type ExportedDropdownChild = Omit<DropdownChild, "id">;
+
+export type ExportedNavItem =
+  | Omit<SimpleNavItem, "id">
+  | (Omit<DropdownNavItem, "id" | "children"> & { children: ExportedDropdownChild[] })
+  | Omit<MegaNavItem, "id">;
+
 export interface Template {
   name: string;
   icon: string;
@@ -93,5 +100,5 @@ export interface CodePreviewSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   code: string;
-  items: NavItem[];
+  items: ExportedNavItem[];
 }

@@ -6,7 +6,8 @@ import type {
   DropdownNavItem, 
   MegaNavItem,
   StructureNodeProps,
-  EditPanelProps
+  EditPanelProps,
+  ExportedNavItem
 } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
@@ -80,7 +81,7 @@ const omit = <T extends object, K extends keyof T>(obj: T, keys: K[]): Omit<T, K
   return result;
 };
 
-const stripIds = (items: NavItem[]): Partial<NavItem>[] => {
+const stripIds = (items: NavItem[]): ExportedNavItem[] => {
   return items.map(item => {
     if (item.type === 'dropdown') {
       const rest = omit(item, ['id']);
@@ -90,7 +91,7 @@ const stripIds = (items: NavItem[]): Partial<NavItem>[] => {
       };
     }
     return omit(item, ['id']);
-  }) as Partial<NavItem>[];
+  }) as ExportedNavItem[];
 };
 
 const generateNavCode = (items: NavItem[]) => {
