@@ -1,5 +1,13 @@
+import { Link2, RotateCcw } from "lucide-react";
 import type { DesignTokens, TokenValue } from "@/lib/design-tokens";
 import { inputStyle } from "./settings-config";
+import { Tooltip } from "./tooltip";
+
+const MODES: { id: TokenValue["kind"]; label: string }[] = [
+  { id: "inherit", label: "Inherit" },
+  { id: "token", label: "Design token" },
+  { id: "custom", label: "Custom value" },
+];
 
 export function TokenField({ label, value, tokens, onChange }: {
   label: string;
@@ -7,17 +15,34 @@ export function TokenField({ label, value, tokens, onChange }: {
   tokens: DesignTokens;
   onChange: (v: TokenValue) => void;
 }) {
-  const mode = value.kind === "custom" ? "custom" : "token";
+  const mode = value.kind;
   return (
     <div style={{ marginBottom: 14 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>
-        {label}
-      </label>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
+        <label style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>
+          {label}
+        </label>
+        {mode !== "inherit" && (
+          <Tooltip label="Reset to inherited">
+            <button
+              onClick={() => onChange({ kind: "inherit" })}
+              aria-label={`Reset ${label} to inherited`}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", color: "#9ca3af" }}
+            >
+              <RotateCcw size={11} />
+            </button>
+          </Tooltip>
+        )}
+      </div>
       <div style={{ display: "inline-flex", background: "#f4f4f8", borderRadius: 7, padding: 2, marginBottom: 8 }}>
-        {(["token", "custom"] as const).map(m => (
+        {MODES.map(m => (
           <button
-            key={m}
-            onClick={() => onChange(m === "token" ? { kind: "token", token: Object.keys(tokens.colors)[0] ?? "" } : { kind: "custom", value: "#6366f1" })}
+            key={m.id}
+            onClick={() => {
+              if (m.id === "inherit") onChange({ kind: "inherit" });
+              else if (m.id === "token") onChange({ kind: "token", token: value.kind === "token" ? value.token : (Object.keys(tokens.colors)[0] ?? "") });
+              else onChange({ kind: "custom", value: value.kind === "custom" ? value.value : "#6366f1" });
+            }}
             style={{
               border: "none",
               borderRadius: 5,
@@ -25,16 +50,20 @@ export function TokenField({ label, value, tokens, onChange }: {
               fontSize: 11,
               fontWeight: 700,
               cursor: "pointer",
-              background: mode === m ? "#fff" : "transparent",
-              color: mode === m ? "#1a1a2e" : "#9ca3af",
-              boxShadow: mode === m ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+              background: mode === m.id ? "#fff" : "transparent",
+              color: mode === m.id ? "#1a1a2e" : "#9ca3af",
+              boxShadow: mode === m.id ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
             }}
           >
-            {m === "token" ? "Design token" : "Custom value"}
+            {m.label}
           </button>
         ))}
       </div>
-      {mode === "token" ? (
+      {mode === "inherit" ? (
+        <div style={{ fontSize: 11, color: "#9ca3af" }}>
+          Inherits from the active theme.
+        </div>
+      ) : mode === "token" ? (
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{
@@ -49,7 +78,7 @@ export function TokenField({ label, value, tokens, onChange }: {
             >
               {Object.keys(tokens.colors).map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-            <span title="Linked to your imported design system" style={{ color: "#9ca3af", fontSize: 12 }}>🔗</span>
+            <span title="Linked to your imported design system" style={{ color: "#9ca3af", display: "flex" }}><Link2 size={12} /></span>
           </div>
           <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 5 }}>
             Linked to your imported design system.

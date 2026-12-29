@@ -1,25 +1,61 @@
-import type * as React from "react";
-import { useState } from "react";
-import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuColumnType, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem } from "./types";
+import { useEffect, useRef, useState } from "react";
+import {
+  List, ListTree, Image as ImageIcon, Newspaper, Package, SquareDashed,
+  Columns3, ChevronDown, ChevronRight, ArrowUp, ArrowDown, X, ArrowLeft,
+  type LucideIcon,
+} from "lucide-react";
+import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuColumnType, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem, SubSelection } from "./types";
 import { InlineField } from "./inline-field";
+import { subSelectionEquals } from "./store";
 
-const COLUMN_TYPES: { type: MegaMenuColumnType; icon: string; name: string; desc: string }[] = [
-  { type: "links", icon: "☰", name: "Link group", desc: "Traditional navigation links" },
-  { type: "rich", icon: "≡", name: "Rich links", desc: "Icons and descriptions" },
-  { type: "feature", icon: "🖼️", name: "Featured content", desc: "Promotional image and CTA" },
-  { type: "editorial", icon: "📰", name: "Editorial", desc: "Featured article or resource" },
-  { type: "product", icon: "📦", name: "Product", desc: "Product highlight card" },
-  { type: "blank", icon: "＋", name: "Blank column", desc: "Empty column" },
+const COLUMN_TYPES: { type: MegaMenuColumnType; icon: LucideIcon; name: string; desc: string }[] = [
+  { type: "links", icon: List, name: "Link group", desc: "Traditional navigation links" },
+  { type: "rich", icon: ListTree, name: "Rich links", desc: "Icons and descriptions" },
+  { type: "feature", icon: ImageIcon, name: "Featured content", desc: "Promotional image and CTA" },
+  { type: "editorial", icon: Newspaper, name: "Editorial", desc: "Featured article or resource" },
+  { type: "product", icon: Package, name: "Product", desc: "Product highlight card" },
+  { type: "blank", icon: SquareDashed, name: "Blank column", desc: "Empty column" },
 ];
 
 const FEATURE_TYPES: MegaMenuColumnType[] = ["feature", "editorial", "product"];
 
-export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) {
+function subKey(s: SubSelection): string {
+  switch (s.kind) {
+    case "column": return `column:${s.columnIndex}`;
+    case "link": return `link:${s.columnIndex}:${s.linkIndex}`;
+    case "grid-item": return `grid:${s.gridIndex}`;
+    case "featured": return "featured";
+    case "child": return `child:${s.childId}`;
+  }
+}
+
+export function MegaMenuEditor({ item, onUpdate, onBack, selectedSub, onSelectSub }: MegaMenuEditorProps) {
   const columns = item.columns || [];
   const [collapsedCols, setCollapsedCols] = useState<Record<number, boolean>>({});
   const [gridOpen, setGridOpen] = useState(true);
   const [featuredOpen, setFeaturedOpen] = useState(true);
   const [showColPicker, setShowColPicker] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const [prevSub, setPrevSub] = useState(selectedSub);
+  if (selectedSub !== prevSub) {
+    setPrevSub(selectedSub);
+    if (selectedSub) {
+      if (selectedSub.kind === "column" || selectedSub.kind === "link") {
+        const ci = selectedSub.columnIndex;
+        setCollapsedCols(prev => (prev[ci] ? { ...prev, [ci]: false } : prev));
+      }
+      if (selectedSub.kind === "grid-item") setGridOpen(true);
+      if (selectedSub.kind === "featured") setFeaturedOpen(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedSub) return;
+    rootRef.current?.querySelector(`[data-sub-key="${subKey(selectedSub)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [selectedSub]);
+
+  const isSub = (s: SubSelection) => subSelectionEquals(selectedSub, s);
 
   const updateColumn = (ci: number, field: keyof MegaMenuColumn, val: string) => {
     const updated = columns.map((c, i) => i === ci ? { ...c, [field]: val } : c);
@@ -27,8 +63,8 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
   };
 
   const updateLink = (ci: number, li: number, field: keyof MegaMenuLink, val: string) => {
-    const updated = columns.map((c, i) => 
-      i === ci 
+    const updated = columns.map((c, i) =>
+      i === ci
         ? { ...c, links: c.links.map((l, j) => j === li ? { ...l, [field]: val } : l) }
         : c
     );
@@ -36,15 +72,15 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
   };
 
   const removeLink = (ci: number, li: number) => {
-    const updated = columns.map((c, i) => 
+    const updated = columns.map((c, i) =>
       i === ci ? { ...c, links: c.links.filter((_, j) => j !== li) } : c
     );
     onUpdate({ ...item, columns: updated });
   };
 
   const addLink = (ci: number) => {
-    const updated = columns.map((c, i) => 
-      i === ci 
+    const updated = columns.map((c, i) =>
+      i === ci
         ? { ...c, links: [...c.links, { label: "New Link", href: "/new", desc: "" }] }
         : c
     );
@@ -137,107 +173,127 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
   };
 
   return (
-    <div>
+    <div ref={rootRef}>
       {onBack && (
         <button
           onClick={onBack}
           className="bg-transparent border-none cursor-pointer text-[12px] text-indigo-500 font-bold pb-3 flex items-center gap-1 hover:text-indigo-600 transition-colors"
         >
-          ← Back
+          <ArrowLeft size={12} /> Back
         </button>
       )}
-      <div className="text-sm font-bold text-gray-900 mb-0.5">⊞ {item.label}</div>
+      <div className="text-sm font-bold text-gray-900 mb-0.5 flex items-center gap-1.5"><Columns3 size={14} className="text-indigo-400" /> {item.label}</div>
       <div className="text-[11px] text-gray-400 mb-3.5">Mega menu columns & links</div>
 
-      {columns.map((col, ci) => (
-        <div key={ci} className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-2 mb-3 transition-colors">
-          {/* Column header */}
-          <div className="flex items-center gap-2 mb-2.5">
-            <button
-              onClick={() => setCollapsedCols(prev => ({ ...prev, [ci]: !prev[ci] }))}
-              title={collapsedCols[ci] ? "Expand column" : "Collapse column"}
-              className="bg-transparent border-none cursor-pointer text-gray-400 text-xs w-4 shrink-0 self-start mt-1 hover:text-gray-600 transition-colors"
-            >
-              {collapsedCols[ci] ? "▸" : "▾"}
-            </button>
-            <div className="flex-1">
-              <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column Heading</div>
-              <input
-                value={col.heading}
-                onChange={e => updateColumn(ci, "heading", e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm font-bold text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
-              />
-              <div className="mt-2">
-                <div className="mb-2">
-                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column type</div>
-                  <select
-                    value={col.type || "links"}
-                    onChange={e => setColumnType(ci, e.target.value as MegaMenuColumnType)}
-                    className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
-                  >
-                    {COLUMN_TYPES.map(t => <option key={t.type} value={t.type}>{t.icon} {t.name}</option>)}
-                  </select>
+      {columns.map((col, ci) => {
+        const colSub: SubSelection = { kind: "column", columnIndex: ci };
+        const colSelected = isSub(colSub);
+        return (
+          <div
+            key={ci}
+            data-sub-key={`column:${ci}`}
+            onClick={() => onSelectSub?.(colSub)}
+            className="bg-indigo-50/50 border rounded-xl p-3 pb-2 mb-3 transition-colors cursor-pointer"
+            style={colSelected ? { borderColor: "#6366f1", boxShadow: "0 0 0 1px #6366f1" } : { borderColor: "#e0e7ff" }}
+          >
+            {/* Column header */}
+            <div className="flex items-center gap-2 mb-2.5">
+              <button
+                onClick={e => { e.stopPropagation(); setCollapsedCols(prev => ({ ...prev, [ci]: !prev[ci] })); }}
+                title={collapsedCols[ci] ? "Expand column" : "Collapse column"}
+                className="bg-transparent border-none cursor-pointer text-gray-400 w-4 shrink-0 self-start mt-1 hover:text-gray-600 transition-colors flex items-center"
+              >
+                {collapsedCols[ci] ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              </button>
+              <div className="flex-1">
+                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column Heading</div>
+                <input
+                  value={col.heading}
+                  onChange={e => updateColumn(ci, "heading", e.target.value)}
+                  className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm font-bold text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
+                />
+                <div className="mt-2">
+                  <div className="mb-2">
+                    <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Column type</div>
+                    <select
+                      value={col.type || "links"}
+                      onChange={e => setColumnType(ci, e.target.value as MegaMenuColumnType)}
+                      className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm text-gray-900 outline-none bg-white focus:border-indigo-300 transition-colors"
+                    >
+                      {COLUMN_TYPES.map(t => <option key={t.type} value={t.type}>{t.name}</option>)}
+                    </select>
+                  </div>
+                  <InlineField label="Icon" value={col.icon || ""} onChange={v => updateColumn(ci, "icon", v)} placeholder="Emoji shown left of heading (optional)" />
+                  <InlineField label="Description" value={col.desc || ""} onChange={v => updateColumn(ci, "desc", v)} placeholder="Text under the heading (optional)" />
                 </div>
-                <InlineField label="Icon" value={col.icon || ""} onChange={v => updateColumn(ci, "icon", v)} placeholder="Emoji shown left of heading (optional)" />
-                <InlineField label="Description" value={col.desc || ""} onChange={v => updateColumn(ci, "desc", v)} placeholder="Text under the heading (optional)" />
+              </div>
+              <div className="flex flex-col gap-0.5 mt-4 flex-shrink-0">
+                <button onClick={e => { e.stopPropagation(); moveColumn(ci, -1); }} disabled={ci === 0} aria-label={`Move column ${ci + 1} up`} title="Move up (Alt+↑)" className="bg-transparent border-none cursor-pointer text-gray-400 hover:text-indigo-500 disabled:opacity-30 transition-colors flex items-center"><ArrowUp size={12} /></button>
+                <button onClick={e => { e.stopPropagation(); moveColumn(ci, 1); }} disabled={ci === columns.length - 1} aria-label={`Move column ${ci + 1} down`} title="Move down (Alt+↓)" className="bg-transparent border-none cursor-pointer text-gray-400 hover:text-indigo-500 disabled:opacity-30 transition-colors flex items-center"><ArrowDown size={12} /></button>
+                <button onClick={e => { e.stopPropagation(); removeColumn(ci); }} aria-label={`Remove column ${ci + 1}`} className="bg-transparent border-none cursor-pointer text-red-300 hover:text-red-400 transition-colors mt-1 flex items-center"><X size={13} /></button>
               </div>
             </div>
-            <div className="flex flex-col gap-0.5 mt-4 flex-shrink-0">
-              <button onClick={() => moveColumn(ci, -1)} disabled={ci === 0} aria-label={`Move column ${ci + 1} up`} title="Move up (Alt+↑)" className="bg-transparent border-none cursor-pointer text-gray-400 text-xs hover:text-indigo-500 disabled:opacity-30 transition-colors">▲</button>
-              <button onClick={() => moveColumn(ci, 1)} disabled={ci === columns.length - 1} aria-label={`Move column ${ci + 1} down`} title="Move down (Alt+↓)" className="bg-transparent border-none cursor-pointer text-gray-400 text-xs hover:text-indigo-500 disabled:opacity-30 transition-colors">▼</button>
-              <button onClick={() => removeColumn(ci)} aria-label={`Remove column ${ci + 1}`} className="bg-transparent border-none cursor-pointer text-red-300 text-sm hover:text-red-400 transition-colors mt-1">✕</button>
-            </div>
+
+            {/* Column body: feature card or link list */}
+            {!collapsedCols[ci] && FEATURE_TYPES.includes(col.type ?? "links") && col.feature && (
+              <div className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm">
+                <InlineField label="Badge" value={col.feature.badge || ""} onChange={v => setColFeature(ci, "badge", v)} placeholder="e.g. New!" />
+                <InlineField label="Image URL" value={col.feature.image || ""} onChange={v => setColFeature(ci, "image", v)} placeholder="https://… (optional)" />
+                <InlineField label="Title" value={col.feature.title} onChange={v => setColFeature(ci, "title", v)} placeholder="Card title" />
+                <InlineField label="Description" value={col.feature.desc || ""} onChange={v => setColFeature(ci, "desc", v)} placeholder="Short description (optional)" />
+                <InlineField label="Button label" value={col.feature.ctaLabel || ""} onChange={v => setColFeature(ci, "ctaLabel", v)} placeholder="e.g. Learn more" />
+                <InlineField label="Button URL" value={col.feature.ctaHref || ""} onChange={v => setColFeature(ci, "ctaHref", v)} placeholder="/path" />
+                <InlineField label="Background" value={col.feature.bg || ""} onChange={v => setColFeature(ci, "bg", v)} placeholder="CSS color or gradient" />
+              </div>
+            )}
+
+            {/* Links */}
+            {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && col.links.map((link, li) => {
+              const linkSub: SubSelection = { kind: "link", columnIndex: ci, linkIndex: li };
+              const linkSelected = isSub(linkSub);
+              return (
+                <div
+                  key={li}
+                  data-sub-key={`link:${ci}:${li}`}
+                  onClick={e => { e.stopPropagation(); onSelectSub?.(linkSub); }}
+                  className="bg-white border rounded-lg p-2.5 mb-1.5 shadow-sm transition-colors cursor-pointer"
+                  style={linkSelected ? { borderColor: "#6366f1", boxShadow: "0 0 0 1px #6366f1", background: "#eef2ff" } : { borderColor: "#eef2ff" }}
+                >
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Link {li + 1}</span>
+                    <div className="flex items-center gap-1">
+                      <button onClick={e => { e.stopPropagation(); moveLink(ci, li, -1); }} disabled={li === 0} aria-label={`Move link up`} className="bg-transparent border-none cursor-pointer text-gray-300 hover:text-indigo-500 disabled:opacity-30 flex items-center"><ArrowUp size={10} /></button>
+                      <button onClick={e => { e.stopPropagation(); moveLink(ci, li, 1); }} disabled={li === col.links.length - 1} aria-label={`Move link down`} className="bg-transparent border-none cursor-pointer text-gray-300 hover:text-indigo-500 disabled:opacity-30 flex items-center"><ArrowDown size={10} /></button>
+                      <button onClick={e => { e.stopPropagation(); removeLink(ci, li); }} aria-label={`Remove link`} className="bg-transparent border-none cursor-pointer text-red-300 hover:text-red-400 transition-colors flex items-center"><X size={12} /></button>
+                    </div>
+                  </div>
+                  <InlineField label="Label" value={link.label} onChange={v => updateLink(ci, li, "label", v)} placeholder="Link label" />
+                  <InlineField label="URL" value={link.href} onChange={v => updateLink(ci, li, "href", v)} placeholder="/path" />
+                  <InlineField label="Description" value={link.desc || ""} onChange={v => updateLink(ci, li, "desc", v)} placeholder="Short description (optional)" />
+                  <InlineField label="Icon" value={link.icon || ""} onChange={v => updateLink(ci, li, "icon", v)} placeholder="Emoji or icon (optional)" />
+                </div>
+              );
+            })}
+
+            {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && (
+              <button
+                onClick={e => { e.stopPropagation(); addLink(ci); }}
+                className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
+              >
+                + Add Link
+              </button>
+            )}
+            {!collapsedCols[ci] && (
+              <button
+                onClick={e => { e.stopPropagation(); removeColumn(ci); }}
+                className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center gap-1"
+              >
+                <X size={11} /> Remove column
+              </button>
+            )}
           </div>
-
-          {/* Column body: feature card or link list */}
-          {!collapsedCols[ci] && FEATURE_TYPES.includes(col.type ?? "links") && col.feature && (
-            <div className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm">
-              <InlineField label="Badge" value={col.feature.badge || ""} onChange={v => setColFeature(ci, "badge", v)} placeholder="e.g. New!" />
-              <InlineField label="Image URL" value={col.feature.image || ""} onChange={v => setColFeature(ci, "image", v)} placeholder="https://… (optional)" />
-              <InlineField label="Title" value={col.feature.title} onChange={v => setColFeature(ci, "title", v)} placeholder="Card title" />
-              <InlineField label="Description" value={col.feature.desc || ""} onChange={v => setColFeature(ci, "desc", v)} placeholder="Short description (optional)" />
-              <InlineField label="Button label" value={col.feature.ctaLabel || ""} onChange={v => setColFeature(ci, "ctaLabel", v)} placeholder="e.g. Learn more" />
-              <InlineField label="Button URL" value={col.feature.ctaHref || ""} onChange={v => setColFeature(ci, "ctaHref", v)} placeholder="/path" />
-              <InlineField label="Background" value={col.feature.bg || ""} onChange={v => setColFeature(ci, "bg", v)} placeholder="CSS color or gradient" />
-            </div>
-          )}
-
-          {/* Links */}
-          {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && col.links.map((link, li) => (
-            <div key={li} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm transition-colors">
-              <div className="flex justify-between items-center mb-1">
-                <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Link {li + 1}</span>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => moveLink(ci, li, -1)} disabled={li === 0} aria-label={`Move link up`} className="bg-transparent border-none cursor-pointer text-gray-300 text-[10px] hover:text-indigo-500 disabled:opacity-30">▲</button>
-                  <button onClick={() => moveLink(ci, li, 1)} disabled={li === col.links.length - 1} aria-label={`Move link down`} className="bg-transparent border-none cursor-pointer text-gray-300 text-[10px] hover:text-indigo-500 disabled:opacity-30">▼</button>
-                  <button onClick={() => removeLink(ci, li)} aria-label={`Remove link`} className="bg-transparent border-none cursor-pointer text-red-300 text-[12px] hover:text-red-400 transition-colors">✕</button>
-                </div>
-              </div>
-              <InlineField label="Label" value={link.label} onChange={v => updateLink(ci, li, "label", v)} placeholder="Link label" />
-              <InlineField label="URL" value={link.href} onChange={v => updateLink(ci, li, "href", v)} placeholder="/path" />
-              <InlineField label="Description" value={link.desc || ""} onChange={v => updateLink(ci, li, "desc", v)} placeholder="Short description (optional)" />
-              <InlineField label="Icon" value={link.icon || ""} onChange={v => updateLink(ci, li, "icon", v)} placeholder="Emoji or icon (optional)" />
-            </div>
-          ))}
-
-          {!collapsedCols[ci] && !FEATURE_TYPES.includes(col.type ?? "links") && (
-            <button
-              onClick={() => addLink(ci)}
-              className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
-            >
-              + Add Link
-            </button>
-          )}
-          {!collapsedCols[ci] && (
-            <button
-              onClick={() => removeColumn(ci)}
-              className="w-full py-1.5 border border-dashed border-red-200 rounded-lg bg-transparent text-red-400 text-[12px] font-semibold cursor-pointer mt-2 mb-1 hover:bg-red-50 hover:border-red-300 transition-all"
-            >
-              ✕ Remove column
-            </button>
-          )}
-        </div>
-      ))}
+        );
+      })}
 
       {showColPicker ? (
         <div className="border border-indigo-100 rounded-xl p-2 mb-2">
@@ -248,7 +304,7 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
                 onClick={() => addColumn(t.type)}
                 className="text-left border border-gray-200 rounded-lg p-2.5 bg-white cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/50 transition-all"
               >
-                <div className="text-lg mb-1">{t.icon}</div>
+                <div className="mb-1 text-indigo-400"><t.icon size={18} /></div>
                 <div className="text-xs font-bold text-gray-900">{t.name}</div>
                 <div className="text-[10px] text-gray-400 leading-snug">{t.desc}</div>
               </button>
@@ -276,28 +332,39 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
           onClick={() => setGridOpen(o => !o)}
           className="w-full flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 bg-transparent border-none cursor-pointer text-left hover:text-gray-600 transition-colors"
         >
-          <span>{gridOpen ? "▾" : "▸"}</span> Icon grid
+          {gridOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Icon grid
         </button>
         {gridOpen && (item.grid ? (
           <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
             <InlineField label="Grid heading" value={item.grid.heading || ""} onChange={v => setGrid({ heading: v, items: item.grid?.items || [] })} placeholder="e.g. Products (optional)" />
-            {(item.grid.items || []).map((g, gi) => (
-              <div key={gi} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm">
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Item {gi + 1}</span>
-                  <button
-                    onClick={() => removeGridItem(gi)}
-                    className="bg-transparent border-none cursor-pointer text-red-300 text-[12px] hover:text-red-400 transition-colors"
-                  >
-                    ✕
-                  </button>
+            {(item.grid.items || []).map((g, gi) => {
+              const gridSub: SubSelection = { kind: "grid-item", gridIndex: gi };
+              const gridSelected = isSub(gridSub);
+              return (
+                <div
+                  key={gi}
+                  data-sub-key={`grid:${gi}`}
+                  onClick={() => onSelectSub?.(gridSub)}
+                  className="bg-white border rounded-lg p-2.5 mb-1.5 shadow-sm cursor-pointer transition-colors"
+                  style={gridSelected ? { borderColor: "#6366f1", boxShadow: "0 0 0 1px #6366f1", background: "#eef2ff" } : { borderColor: "#eef2ff" }}
+                >
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Item {gi + 1}</span>
+                    <button
+                      onClick={e => { e.stopPropagation(); removeGridItem(gi); }}
+                      aria-label={`Remove grid item ${gi + 1}`}
+                      className="bg-transparent border-none cursor-pointer text-red-300 hover:text-red-400 transition-colors flex items-center"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                  <InlineField label="Icon" value={g.icon || ""} onChange={v => updateGridItem(gi, "icon", v)} placeholder="Emoji (optional)" />
+                  <InlineField label="Title" value={g.title} onChange={v => updateGridItem(gi, "title", v)} placeholder="Item title" />
+                  <InlineField label="Description" value={g.desc || ""} onChange={v => updateGridItem(gi, "desc", v)} placeholder="Short description (optional)" />
+                  <InlineField label="URL" value={g.href || ""} onChange={v => updateGridItem(gi, "href", v)} placeholder="/path (optional)" />
                 </div>
-                <InlineField label="Icon" value={g.icon || ""} onChange={v => updateGridItem(gi, "icon", v)} placeholder="Emoji (optional)" />
-                <InlineField label="Title" value={g.title} onChange={v => updateGridItem(gi, "title", v)} placeholder="Item title" />
-                <InlineField label="Description" value={g.desc || ""} onChange={v => updateGridItem(gi, "desc", v)} placeholder="Short description (optional)" />
-                <InlineField label="URL" value={g.href || ""} onChange={v => updateGridItem(gi, "href", v)} placeholder="/path (optional)" />
-              </div>
-            ))}
+              );
+            })}
             <button
               onClick={addGridItem}
               className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
@@ -306,9 +373,9 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             </button>
             <button
               onClick={removeGrid}
-              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2 pt-2"
+              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2 pt-2 flex items-center gap-1"
             >
-              ✕ Remove icon grid
+              <X size={11} /> Remove icon grid
             </button>
           </div>
         ) : (
@@ -327,10 +394,15 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
           onClick={() => setFeaturedOpen(o => !o)}
           className="w-full flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 bg-transparent border-none cursor-pointer text-left hover:text-gray-600 transition-colors"
         >
-          <span>{featuredOpen ? "▾" : "▸"}</span> Featured card (right side)
+          {featuredOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Featured card (right side)
         </button>
         {featuredOpen && (item.featured ? (
-          <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
+          <div
+            data-sub-key="featured"
+            onClick={() => onSelectSub?.({ kind: "featured" })}
+            className="bg-indigo-50/50 border rounded-xl p-3 pb-1 cursor-pointer transition-colors"
+            style={isSub({ kind: "featured" }) ? { borderColor: "#6366f1", boxShadow: "0 0 0 1px #6366f1" } : { borderColor: "#e0e7ff" }}
+          >
             <InlineField label="Badge" value={item.featured.badge || ""} onChange={v => setFeatured("badge", v)} placeholder="e.g. New!" />
             <InlineField label="Image URL" value={item.featured.image || ""} onChange={v => setFeatured("image", v)} placeholder="https://… (optional)" />
             <InlineField label="Title" value={item.featured.title} onChange={v => setFeatured("title", v)} placeholder="Card title" />
@@ -339,10 +411,10 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             <InlineField label="Button URL" value={item.featured.ctaHref || ""} onChange={v => setFeatured("ctaHref", v)} placeholder="/path" />
             <InlineField label="Background" value={item.featured.bg || ""} onChange={v => setFeatured("bg", v)} placeholder="CSS color or gradient" />
             <button
-              onClick={removeFeatured}
-              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2"
+              onClick={e => { e.stopPropagation(); removeFeatured(); }}
+              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2 flex items-center gap-1"
             >
-              ✕ Remove featured card
+              <X size={11} /> Remove featured card
             </button>
           </div>
         ) : (

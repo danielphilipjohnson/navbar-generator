@@ -3,6 +3,7 @@ import type {
   AppearanceSettings,
   DropdownNavItem,
   MegaNavItem,
+  SubSelection,
 } from "./types";
 import type { DesignTokens, SemanticMappings, ThemeMode, CustomFont } from "@/lib/design-tokens";
 
@@ -22,6 +23,8 @@ export interface ProjectState {
   themeMode: ThemeMode;
   customFonts: CustomFont[];
   selectedId: string | null;
+  selectedIds: string[];
+  selectedSub: SubSelection | null;
   selectedTemplate: string;
   view: ViewMode;
   sidePanel: SidePanel;
@@ -80,6 +83,8 @@ export function createInitialState(items: NavItem[]): ProjectState {
     themeMode: "light",
     customFonts: [],
     selectedId: null,
+    selectedIds: [],
+    selectedSub: null,
     selectedTemplate: "mega",
     view: "preview",
     sidePanel: "edit",
@@ -97,7 +102,8 @@ export type EditorAction =
   | { type: "CHANGE_ITEM_TYPE"; id: string; newType: string }
   | { type: "SET_APPEARANCE_FIELD"; key: keyof AppearanceSettings; value: AppearanceSettings[keyof AppearanceSettings] }
   | { type: "SET_APPEARANCE"; appearance: AppearanceSettings }
-  | { type: "SELECT_ITEM"; id: string | null }
+  | { type: "SELECT_ITEM"; id: string | null; sub?: SubSelection | null; additive?: boolean }
+  | { type: "SET_SELECTION"; ids: string[] }
   | { type: "SET_VIEW"; view: ViewMode }
   | { type: "SET_SIDE_PANEL"; panel: SidePanel }
   | { type: "SET_INTERACTION_MODE"; mode: InteractionMode }
@@ -122,7 +128,7 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
       } else {
         items.push(action.item);
       }
-      return { ...state, items, selectedId: action.item.id };
+      return { ...state, items, selectedId: action.item.id, selectedIds: [action.item.id], selectedSub: null };
     }
 
     case "UPDATE_ITEM":
@@ -131,12 +137,17 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
         items: state.items.map(item => (item.id === action.item.id ? action.item : item)),
       };
 
-    case "DELETE_ITEM":
+    case "DELETE_ITEM": {
+      const selectedIds = state.selectedIds.filter(id => id !== action.id);
+      const primaryGone = state.selectedId === action.id;
       return {
         ...state,
         items: state.items.filter(item => item.id !== action.id),
-        selectedId: state.selectedId === action.id ? null : state.selectedId,
+        selectedIds,
+        selectedId: primaryGone ? (selectedIds[selectedIds.length - 1] ?? null) : state.selectedId,
+        selectedSub: primaryGone ? null : state.selectedSub,
       };
+    }
 
     case "REORDER_ITEMS": {
       const arr = [...state.items];
@@ -191,8 +202,32 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
     case "SET_APPEARANCE":
       return { ...state, appearance: action.appearance };
 
-    case "SELECT_ITEM":
-      return { ...state, selectedId: action.id };
+    case "SELECT_ITEM": {
+      if (!action.id) {
+        return { ...state, selectedId: null, selectedIds: [], selectedSub: null };
+      }
+      if (action.additive) {
+        const base = state.selectedIds.length ? state.selectedIds : state.selectedId ? [state.selectedId] : [];
+        const exists = base.includes(action.id);
+        const selectedIds = exists ? base.filter(id => id !== action.id) : [...base, action.id];
+        if (exists) {
+          const primaryGone = state.selectedId === action.id;
+          return {
+            ...state,
+            selectedIds,
+            selectedId: primaryGone ? (selectedIds[selectedIds.length - 1] ?? null) : state.selectedId,
+            selectedSub: primaryGone ? null : state.selectedSub,
+          };
+        }
+        return { ...state, selectedIds, selectedId: action.id, selectedSub: null };
+      }
+      return { ...state, selectedId: action.id, selectedIds: [action.id], selectedSub: action.sub ?? null };
+    }
+
+    case "SET_SELECTION": {
+      const ids = action.ids.filter(id => state.items.some(i => i.id === id));
+      return { ...state, selectedIds: ids, selectedId: ids[ids.length - 1] ?? null, selectedSub: null };
+    }
 
     case "SET_VIEW":
       return { ...state, view: action.view };
@@ -212,6 +247,8 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
         selectedTemplate: action.templateKey,
         items: action.items,
         selectedId: null,
+        selectedIds: [],
+        selectedSub: null,
       };
 
     case "SET_TOKENS":
@@ -230,7 +267,11 @@ export function editorReducer(state: ProjectState, action: EditorAction): Projec
       return { ...state, customFonts: state.customFonts.filter(f => f.name !== action.name) };
 
     case "HYDRATE":
-      return action.state;
+      return {
+        ...action.state,
+        selectedSub: action.state.selectedSub ?? null,
+        selectedIds: action.state.selectedIds ?? (action.state.selectedId ? [action.state.selectedId] : []),
+      };
 
     default:
       return state;
@@ -243,6 +284,11 @@ export function selectSelectedItem(state: ProjectState): NavItem | null {
   return state.items.find(i => i.id === state.selectedId) ?? null;
 }
 
+export function selectSelectedItems(state: ProjectState): NavItem[] {
+  const ids = state.selectedIds.length ? state.selectedIds : state.selectedId ? [state.selectedId] : [];
+  return state.items.filter(i => ids.includes(i.id));
+}
+
 export function selectVisibleItems(state: ProjectState): NavItem[] {
   return state.items.filter(it => {
     if (state.device === "mobile") return it.visibleOnMobile !== false;
@@ -253,6 +299,67 @@ export function selectVisibleItems(state: ProjectState): NavItem[] {
 
 export function selectIsItemSelected(state: ProjectState, id: string): boolean {
   return state.selectedId === id;
+}
+
+export function subSelectionEquals(a: SubSelection | null | undefined, b: SubSelection | null | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "column":
+      return a.columnIndex === (b as typeof a).columnIndex;
+    case "link":
+      return a.columnIndex === (b as typeof a).columnIndex && a.linkIndex === (b as typeof a).linkIndex;
+    case "child":
+      return a.childId === (b as typeof a).childId;
+    case "grid-item":
+      return a.gridIndex === (b as typeof a).gridIndex;
+    case "featured":
+      return true;
+  }
+}
+
+export interface Breadcrumb {
+  label: string;
+  itemId: string;
+  sub: SubSelection | null;
+}
+
+export function selectBreadcrumbs(state: ProjectState): Breadcrumb[] {
+  const item = selectSelectedItem(state);
+  if (!item) return [];
+  const crumbs: Breadcrumb[] = [{ label: item.isCta ? `CTA: ${item.label}` : item.label, itemId: item.id, sub: null }];
+  const sub = state.selectedSub;
+  if (!sub) return crumbs;
+  if (sub.kind === "child") {
+    if (item.type !== "dropdown") return [];
+    const child = item.children.find(c => c.id === sub.childId);
+    if (!child) return [];
+    crumbs.push({ label: child.label, itemId: item.id, sub });
+    return crumbs;
+  }
+  if (item.type !== "mega") return [];
+  if (sub.kind === "featured") {
+    if (!item.featured) return [];
+    crumbs.push({ label: item.featured.title || "Featured card", itemId: item.id, sub });
+    return crumbs;
+  }
+  if (sub.kind === "grid-item") {
+    const g = item.grid?.items[sub.gridIndex];
+    if (!g) return [];
+    crumbs.push({ label: g.title, itemId: item.id, sub });
+    return crumbs;
+  }
+  const col = item.columns[sub.columnIndex];
+  if (!col) return [];
+  if (sub.kind === "column") {
+    crumbs.push({ label: col.heading || "Column", itemId: item.id, sub });
+    return crumbs;
+  }
+  const link = col.links[sub.linkIndex];
+  if (!link) return [];
+  crumbs.push({ label: col.heading || "Column", itemId: item.id, sub: { kind: "column", columnIndex: sub.columnIndex } });
+  crumbs.push({ label: link.label, itemId: item.id, sub });
+  return crumbs;
 }
 
 // ── Action creators ──────────────────────────────────────────
@@ -270,7 +377,10 @@ export const actions = {
     type: "SET_APPEARANCE_FIELD", key, value,
   }),
   setAppearance: (appearance: AppearanceSettings): EditorAction => ({ type: "SET_APPEARANCE", appearance }),
-  selectItem: (id: string | null): EditorAction => ({ type: "SELECT_ITEM", id }),
+  selectItem: (id: string | null, sub: SubSelection | null = null, opts?: { additive?: boolean }): EditorAction => ({
+    type: "SELECT_ITEM", id, sub, additive: opts?.additive,
+  }),
+  setSelection: (ids: string[]): EditorAction => ({ type: "SET_SELECTION", ids }),
   setView: (view: ViewMode): EditorAction => ({ type: "SET_VIEW", view }),
   setSidePanel: (panel: SidePanel): EditorAction => ({ type: "SET_SIDE_PANEL", panel }),
   setInteractionMode: (mode: InteractionMode): EditorAction => ({ type: "SET_INTERACTION_MODE", mode }),

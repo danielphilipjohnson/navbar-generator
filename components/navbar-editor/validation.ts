@@ -74,6 +74,7 @@ export function validateProjectState(state: unknown): ValidationResult {
   else s.items.forEach((item, i) => validateNavItem(item, `items[${i}]`, errors));
   validateAppearance(s.appearance, errors);
   if (s.selectedId !== null && typeof s.selectedId !== "string") errors.push("selectedId must be string or null");
+  if (s.selectedIds !== undefined && (!Array.isArray(s.selectedIds) || s.selectedIds.some(id => typeof id !== "string"))) errors.push("selectedIds must be an array of strings");
   if (typeof s.selectedTemplate !== "string") errors.push("selectedTemplate must be a string");
   const viewModes = ["preview", "structure"];
   if (!viewModes.includes(s.view as string)) errors.push("view must be preview|structure");
@@ -97,7 +98,13 @@ export function migrateProject(parsed: { version: number; state: unknown }): Pro
   if (parsed.version > PROJECT_VERSION) return null;
   if (parsed.version === PROJECT_VERSION) {
     const result = validateProjectState(parsed.state);
-    return result.valid ? (parsed.state as ProjectState) : null;
+    if (!result.valid) return null;
+    const state = parsed.state as ProjectState;
+    return {
+      ...state,
+      selectedSub: state.selectedSub ?? null,
+      selectedIds: state.selectedIds ?? (state.selectedId ? [state.selectedId] : []),
+    };
   }
   return null;
 }

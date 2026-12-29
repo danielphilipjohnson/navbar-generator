@@ -1,4 +1,9 @@
 import type * as React from "react";
+import {
+  Type, Palette, Ruler, ArrowLeftRight, Square, Eclipse, Sparkles,
+  MousePointerClick, Smartphone, Pin, LayoutGrid, Paintbrush,
+  Accessibility, Code, type LucideIcon,
+} from "lucide-react";
 import type { AppearanceSettings } from "./types";
 
 export const THEME_PRESETS: { name: string; accent: string; bg: string; theme: Partial<AppearanceSettings> }[] = [
@@ -52,9 +57,9 @@ export type SettingField = {
   placeholder?: string;
 };
 
-export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; fields: SettingField[] }[] = [
+export const DESIGN_CATEGORIES: { id: string; label: string; icon: LucideIcon; fields: SettingField[] }[] = [
   {
-    id: "typography", label: "Typography", icon: "🔤",
+    id: "typography", label: "Typography", icon: Type,
     fields: [
       { label: "Font family", type: "select", appearanceKey: "fontFamily", options: ["Inter", "Sora", "DM Sans", "System UI", "Georgia", "JetBrains Mono"] },
       { label: "Font size", type: "number", appearanceKey: "fontSize" },
@@ -63,7 +68,7 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "colours", label: "Colours", icon: "🎨",
+    id: "colours", label: "Colours", icon: Palette,
     fields: [
       { label: "Background", type: "color", appearanceKey: "bgColor" },
       { label: "Text", type: "color", appearanceKey: "textColor" },
@@ -73,7 +78,7 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "dimensions", label: "Dimensions", icon: "📏",
+    id: "dimensions", label: "Dimensions", icon: Ruler,
     fields: [
       { label: "Navbar height", type: "number", appearanceKey: "height" },
       { label: "Menu width", type: "number", appearanceKey: "menuWidth" },
@@ -81,13 +86,13 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "positioning", label: "Positioning", icon: "↔️",
+    id: "positioning", label: "Positioning", icon: ArrowLeftRight,
     fields: [
       { label: "Menu alignment", type: "select", appearanceKey: "menuAlignment", options: ["Left", "Centred", "Full-width", "Aligned to item"] },
     ],
   },
   {
-    id: "borders", label: "Borders", icon: "⬜",
+    id: "borders", label: "Borders", icon: Square,
     fields: [
       { label: "Radius", type: "number", appearanceKey: "borderRadius" },
       { label: "Width", type: "number", appearanceKey: "borderWidth" },
@@ -95,7 +100,7 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "shadows", label: "Shadows", icon: "🌑",
+    id: "shadows", label: "Shadows", icon: Eclipse,
     fields: [
       { label: "Menu shadow", type: "toggle", appearanceKey: "menuShadow" },
       { label: "Intensity", type: "select", appearanceKey: "shadowIntensity", options: ["None", "Light", "Medium", "Strong"] },
@@ -103,14 +108,14 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "animation", label: "Animation", icon: "✨",
+    id: "animation", label: "Animation", icon: Sparkles,
     fields: [
       { label: "Effect", type: "select", appearanceKey: "animationEffect", options: ["Fade", "Slide", "Scale", "None"] },
       { label: "Duration (ms)", type: "number", appearanceKey: "animationDuration" },
     ],
   },
   {
-    id: "behaviour", label: "Behaviour", icon: "🖱️",
+    id: "behaviour", label: "Behaviour", icon: MousePointerClick,
     fields: [
       { label: "Open on", type: "select", appearanceKey: "openOn", options: ["Hover", "Click"] },
       { label: "Open delay (ms)", type: "number", appearanceKey: "openDelay" },
@@ -118,21 +123,21 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
     ],
   },
   {
-    id: "mobilemenu", label: "Mobile menu", icon: "📲",
+    id: "mobilemenu", label: "Mobile menu", icon: Smartphone,
     fields: [
       { label: "Menu pattern", type: "select", appearanceKey: "mobileMenuPattern", options: ["Drawer", "Accordion", "Dropdown", "Fullscreen"] },
       { label: "Overflow", type: "select", appearanceKey: "overflowMode", options: ["Collapse", "Scroll", "Wrap"] },
     ],
   },
   {
-    id: "sticky", label: "Sticky & scroll", icon: "📌",
+    id: "sticky", label: "Sticky & scroll", icon: Pin,
     fields: [
       { label: "Mode", type: "select", appearanceKey: "stickyMode", options: ["None", "Sticky", "Fixed", "Hide on scroll", "Transparent to solid"] },
       { label: "Start transparent", type: "toggle", appearanceKey: "transparentInitial" },
     ],
   },
   {
-    id: "megagrid", label: "Mega menu grid", icon: "▦",
+    id: "megagrid", label: "Mega menu grid", icon: LayoutGrid,
     fields: [
       { label: "Grid columns", type: "number", appearanceKey: "megaGridColumns" },
       { label: "Grid gap (px)", type: "number", appearanceKey: "megaGridGap" },
@@ -153,20 +158,20 @@ export const inputStyle: React.CSSProperties = {
   background: "#fff",
 };
 
-export const CATEGORY_META: Record<string, { group: string; icon: string; label: string }> = {
-  themes: { group: "Design System", icon: "🖌️", label: "Theme Presets" },
-  typography: { group: "Design System", icon: "🔤", label: "Typography" },
-  colours: { group: "Design System", icon: "🎨", label: "Colours" },
-  dimensions: { group: "Navbar", icon: "📐", label: "Layout" },
-  positioning: { group: "Navbar", icon: "↔️", label: "Appearance" },
-  borders: { group: "Navbar", icon: "⬜", label: "Borders" },
-  shadows: { group: "Navbar", icon: "🌑", label: "Shadows" },
-  behaviour: { group: "Responsive & Interaction", icon: "🖱️", label: "Behaviour" },
-  mobilemenu: { group: "Responsive & Interaction", icon: "📲", label: "Mobile menu" },
-  sticky: { group: "Responsive & Interaction", icon: "📌", label: "Sticky & scroll" },
-  animation: { group: "Responsive & Interaction", icon: "✨", label: "Animation" },
-  megagrid: { group: "Navbar", icon: "▦", label: "Mega menu grid" },
-  accessibility: { group: "Advanced", icon: "♿", label: "Accessibility" },
-  customcss: { group: "Advanced", icon: "</>", label: "Custom CSS" },
+export const CATEGORY_META: Record<string, { group: string; icon: LucideIcon; label: string }> = {
+  themes: { group: "Design System", icon: Paintbrush, label: "Theme Presets" },
+  typography: { group: "Design System", icon: Type, label: "Typography" },
+  colours: { group: "Design System", icon: Palette, label: "Colours" },
+  dimensions: { group: "Navbar", icon: Ruler, label: "Layout" },
+  positioning: { group: "Navbar", icon: ArrowLeftRight, label: "Appearance" },
+  borders: { group: "Navbar", icon: Square, label: "Borders" },
+  shadows: { group: "Navbar", icon: Eclipse, label: "Shadows" },
+  behaviour: { group: "Responsive & Interaction", icon: MousePointerClick, label: "Behaviour" },
+  mobilemenu: { group: "Responsive & Interaction", icon: Smartphone, label: "Mobile menu" },
+  sticky: { group: "Responsive & Interaction", icon: Pin, label: "Sticky & scroll" },
+  animation: { group: "Responsive & Interaction", icon: Sparkles, label: "Animation" },
+  megagrid: { group: "Navbar", icon: LayoutGrid, label: "Mega menu grid" },
+  accessibility: { group: "Advanced", icon: Accessibility, label: "Accessibility" },
+  customcss: { group: "Advanced", icon: Code, label: "Custom CSS" },
 };
 export const GROUP_ORDER = ["Design System", "Navbar", "Responsive & Interaction", "Advanced"];
