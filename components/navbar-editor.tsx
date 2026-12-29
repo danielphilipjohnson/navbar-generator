@@ -856,6 +856,7 @@ export default function NavbarEditor() {
   const [sidePanel, setSidePanel] = useState("edit");
   const [showCodeSheet, setShowCodeSheet] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [interactionMode, setInteractionMode] = useState<"edit" | "preview">("edit");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const selectedItem = items.find(i => i.id === selectedId) ?? null;
@@ -1184,6 +1185,31 @@ export default function NavbarEditor() {
                   </button>
                 ))}
               </div>
+
+              {/* Edit / Preview mode toggle */}
+              <div style={{ background: "#f4f4f8", borderRadius: 8, padding: 3, display: "flex", gap: 2, marginLeft: 6 }}>
+                {([["edit", "✏️"], ["preview", "👁"]] as const).map(([m, icon]) => (
+                  <button
+                    key={m}
+                    onClick={() => {
+                      setInteractionMode(m);
+                      if (m === "edit") setActiveMenu(null);
+                    }}
+                    title={m === "edit" ? "Edit mode — click a nav item to edit it" : "Preview mode — click a nav item to open its menu"}
+                    style={{
+                      background: interactionMode === m ? "#fff" : "transparent",
+                      border: "none",
+                      borderRadius: 6,
+                      padding: "6px 10px",
+                      fontSize: 13,
+                      cursor: "pointer",
+                      boxShadow: interactionMode === m ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+                    }}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div style={{ display: "flex", gap: 6 }}>
@@ -1214,7 +1240,7 @@ export default function NavbarEditor() {
           >
             {view === "preview" ? (
               <div onClick={e => e.stopPropagation()}>
-                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} />
+                <NavbarPreview items={items} activeMenu={activeMenu} setActiveMenu={setActiveMenu} appearance={appearance} selectedId={selectedId} onSelectItem={handleSelectItem} interactionMode={interactionMode} />
                 <div style={{
                   padding: isMobile ? "24px 16px" : "48px 60px",
                   color: "#d1d5db",
