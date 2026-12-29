@@ -94,6 +94,8 @@ export interface Templates {
 
 export type UnitType = "px" | "rem" | "em" | "%";
 
+export type NavbarLayout = "logo-left-links-right" | "logo-left-links-centre" | "logo-centre-split" | "logo-left-links-left";
+
 export interface AppearanceSettings {
   logo: string;
   brandColor: string;
@@ -103,6 +105,7 @@ export interface AppearanceSettings {
   padding: number;
   paddingY: number;
   margin: number;
+  layout: NavbarLayout;
 }
 
 // Component Prop Interfaces
@@ -116,6 +119,8 @@ export interface NavbarPreviewProps {
   onAddItemAt?: (index: number) => void;
   interactionMode: "edit" | "preview";
   device?: "desktop" | "tablet" | "mobile";
+  tokens?: import("@/lib/design-tokens").DesignTokens;
+  mappings?: import("@/lib/design-tokens").SemanticMappings;
 }
 
 export interface StructureNodeProps {

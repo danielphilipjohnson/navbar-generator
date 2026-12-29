@@ -1,8 +1,12 @@
 import type * as React from "react";
 import { useRef, useState } from "react";
-import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem } from "./types";
+import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
+import { resolveTokenValue } from "@/lib/design-tokens";
 
-export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop" }: NavbarPreviewProps) {
+export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings }: NavbarPreviewProps) {
+  const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || "#ffffff";
+  const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
+  const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || "#1a1a2e";
   const visibleItems = items.filter(it => {
     if (device === "mobile") return it.visibleOnMobile !== false;
     if (device === "tablet") return it.visibleOnTablet !== false;
@@ -30,19 +34,24 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   return (
     <div ref={rootRef} className="relative font-sans">
       <nav
-        className="bg-white border-b border-gray-200 flex items-center justify-between relative z-10"
+        className="border-b border-gray-200 flex items-center justify-between relative z-10"
         style={{
+          background: navBg,
           height: navHeight,
           padding: `${appearance.paddingY}px ${appearance.padding}px`,
           margin: appearance.margin ? `${appearance.margin}px` : 0,
         }}
       >
-        <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
-          {logoBase}
-          {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
-        </div>
-        <div className="flex items-center gap-4 overflow-x-auto">
-          {visibleItems.map((item) => (
+        {(() => {
+          const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
+          const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
+          const logoEl = (
+            <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
+              {logoBase}
+              {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
+            </div>
+          );
+          const renderItem = (item: NavItem) => (
             <div key={item.id} className="contents">
             {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
               <button
@@ -66,7 +75,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                 <button
                   onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
                   className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: brandColor, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  style={{ backgroundColor: ctaBg, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                 </button>
@@ -81,7 +90,7 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                       ? "bg-indigo-50 text-gray-900"
                       : "bg-transparent text-gray-900 hover:bg-gray-50"
                   }`}
-                  style={{ fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  style={{ fontSize: sized, color: linkColor, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
                 >
                   {item.label}
                   {(item.type === "dropdown" || item.type === "mega") && (
@@ -92,8 +101,29 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
 
             </div>
             </div>
-          ))}
-        </div>
+          );
+          const linksRow = (list: NavItem[], style: React.CSSProperties = {}) => (
+            <div className="flex items-center gap-4 overflow-x-auto" style={style}>{list.map(renderItem)}</div>
+          );
+          const ctas = <>{ctaItems.map(renderItem)}</>;
+          switch (appearance.layout) {
+            case "logo-left-links-centre":
+              return <>{logoEl}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{linksRow(linkItems)}</div>{ctas}</>;
+            case "logo-left-links-left":
+              return <>{logoEl}{linksRow(linkItems)}<div style={{ flex: 1 }} />{ctas}</>;
+            case "logo-centre-split": {
+              const half = Math.ceil(linkItems.length / 2);
+              return <>
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{linksRow(linkItems.slice(0, half))}</div>
+                {logoEl}
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{linksRow(linkItems.slice(half))}</div>
+                {ctas}
+              </>;
+            }
+            default:
+              return <>{logoEl}<div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div></>;
+          }
+        })()}
       </nav>
 
       {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
