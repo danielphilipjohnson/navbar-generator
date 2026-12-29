@@ -7,13 +7,12 @@ import type {
   MegaNavItem,
   StructureNodeProps,
   EditPanelProps,
-  DropdownChild,
-  MegaMenuColumn,
-  MegaMenuLink
+  ExportedNavItem
 } from "./navbar-editor/types";
 import { NavbarPreview } from "./navbar-editor/navbar-preview";
 import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
+import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
 
 const TEMPLATES: Templates = {
   simple: {
@@ -74,6 +73,48 @@ const TEMPLATES: Templates = {
       { id: "6", label: "Book Demo", href: "/demo", type: "link", isCta: true },
     ],
   },
+};
+
+const omit = <T extends object, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> => {
+  const result = { ...obj };
+  keys.forEach(key => delete result[key]);
+  return result;
+};
+
+const stripIds = (items: NavItem[]): ExportedNavItem[] => {
+  return items.map(item => {
+    if (item.type === 'dropdown') {
+      const rest = omit(item, ['id']);
+      return {
+        ...rest,
+        children: item.children.map(c => omit(c, ['id']))
+      };
+    }
+    return omit(item, ['id']);
+  }) as ExportedNavItem[];
+};
+
+const generateNavCode = (items: NavItem[]) => {
+  const cleanItems = stripIds(items);
+  const itemsJson = JSON.stringify(cleanItems, null, 2);
+  return `/**
+ * Navigation Configuration
+ * Copy this into your Next.js project.
+ */
+
+export const navItems = ${itemsJson};
+
+export type NavItem = {
+  label: string;
+  href: string;
+  type: "link" | "dropdown" | "mega";
+  isCta?: boolean;
+  children?: { label: string; href: string }[];
+  columns?: {
+    heading: string;
+    links: { label: string; href: string; desc?: string }[];
+  }[];
+};`;
 };
 
 function StructureNode({ item, depth = 0 }: StructureNodeProps) {
@@ -389,6 +430,7 @@ export default function NavbarEditor() {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [items, setItems] = useState<NavItem[]>(TEMPLATES.mega.items);
   const [sidePanel, setSidePanel] = useState("edit");
+  const [showCodeSheet, setShowCodeSheet] = useState(false);
 
   const loadTemplate = (key: string) => {
     setSelectedTemplate(key);
@@ -448,17 +490,20 @@ export default function NavbarEditor() {
           ))}
         </div>
 
-        <button style={{
-          background: "#6366f1",
-          color: "#fff",
-          border: "none",
-          borderRadius: 7,
-          padding: "6px 16px",
-          fontSize: 13,
-          fontWeight: 700,
-          cursor: "pointer",
-          letterSpacing: "0.02em",
-        }}>
+        <button 
+          onClick={() => setShowCodeSheet(true)}
+          style={{
+            background: "#6366f1",
+            color: "#fff",
+            border: "none",
+            borderRadius: 7,
+            padding: "6px 16px",
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: "pointer",
+            letterSpacing: "0.02em",
+          }}
+        >
           Export Code ↗
         </button>
       </div>
@@ -693,52 +738,14 @@ export default function NavbarEditor() {
             )}
           </div>
         </div>
-
-        {/* Right panel - Code preview */}
-        <div style={{
-          width: 260,
-          background: "#1a1a2e",
-          borderLeft: "1px solid #2d2d4e",
-          display: "flex",
-          flexDirection: "column",
-          flexShrink: 0,
-          overflowY: "auto",
-        }}>
-          <div style={{
-            padding: "12px 16px",
-            borderBottom: "1px solid #2d2d4e",
-            fontSize: 11,
-            fontWeight: 700,
-            color: "#6366f1",
-            textTransform: "uppercase",
-            letterSpacing: "0.1em",
-          }}>
-            {"<"}/{">"} Code Preview
-          </div>
-          <pre style={{
-            margin: 0,
-            padding: 16,
-            fontSize: 11,
-            lineHeight: 1.7,
-            color: "#a0a0c0",
-            fontFamily: "'Fira Code', 'JetBrains Mono', monospace",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}>
-            {`// next.js component\n\nexport const navItems = [\n${items.map((item: NavItem) => {
-  let out = `  {\n    label: "${item.label}",\n    href: "${item.href}",\n    type: "${item.type}"`;
-  if (item.isCta) out += `,\n    isCta: true`;
-  if ('children' in item && item.children) {
-    out += `,\n    children: [\n${item.children.map((c: DropdownChild) => `      { label: "${c.label}", href: "${c.href}" }`).join(",\n")}\n    ]`;
-  }
-  if ('columns' in item && item.columns) {
-    out += `,\n    columns: [\n${item.columns.map((col: MegaMenuColumn) => `      { heading: "${col.heading}", links: [${col.links.map((l: MegaMenuLink) => `{ label: "${l.label}", href: "${l.href}" }`).join(", ")}] }`).join(",\n")}\n    ]`;
-  }
-  return out + "\n  }";
-}).join(",\n")}\n]`}
-          </pre>
-        </div>
       </div>
+
+      <CodePreviewSheet 
+        open={showCodeSheet} 
+        onOpenChange={setShowCodeSheet} 
+        code={generateNavCode(items)} 
+        items={stripIds(items)}
+      />
     </div>
   );
 }
