@@ -59,6 +59,15 @@ export const defaultAppearance: AppearanceSettings = {
   openOn: "Click",
   openDelay: 0,
   closeBehaviour: "On mouse leave",
+  mobileMenuPattern: "drawer",
+  stickyMode: "none",
+  transparentInitial: false,
+  overflowMode: "collapse",
+  megaGridColumns: 3,
+  megaGridGap: 24,
+  megaColumnWidth: 240,
+  a11y: { reducedMotion: false, focusRing: true, focusRingColor: "#6366f1", ariaLabels: true, skipLink: true },
+  responsiveOverrides: { tablet: {}, mobile: {} },
 };
 
 export function createInitialState(items: NavItem[]): ProjectState {

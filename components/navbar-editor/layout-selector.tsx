@@ -5,6 +5,8 @@ export const LAYOUT_OPTIONS: { id: NavbarLayout; name: string }[] = [
   { id: "logo-left-links-centre", name: "Logo left · Links centre" },
   { id: "logo-centre-split", name: "Logo centre · Split links" },
   { id: "logo-left-links-left", name: "Logo left · Links left" },
+  { id: "floating", name: "Floating card" },
+  { id: "stacked", name: "Stacked (logo above links)" },
 ];
 
 export function LayoutThumb({ id }: { id: NavbarLayout }) {
@@ -18,6 +20,8 @@ export function LayoutThumb({ id }: { id: NavbarLayout }) {
       {id === "logo-left-links-centre" && <>{logo}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{links}</div>{cta}</>}
       {id === "logo-centre-split" && <><div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{link}{link}</div>{logo}<div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{link}{link}</div></>}
       {id === "logo-left-links-left" && <>{logo}{links}<div style={{ flex: 1 }} />{cta}</>}
+      {id === "floating" && <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 6, background: "#fff", border: "1px solid #e0e0f0", borderRadius: 6, padding: "3px 8px" }}>{logo}<div style={{ flex: 1 }} />{links}{cta}</div>}
+      {id === "stacked" && <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}><div>{logo}</div><div style={{ display: "flex", gap: 4 }}>{link}{link}{link}</div></div>}
     </div>
   );
 }

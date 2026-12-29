@@ -53,6 +53,27 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
 
   const removeColumn = (ci: number) => onUpdate({ ...item, columns: columns.filter((_, i) => i !== ci) });
 
+  const moveColumn = (ci: number, dir: -1 | 1) => {
+    const target = ci + dir;
+    if (target < 0 || target >= columns.length) return;
+    const updated = [...columns];
+    [updated[ci], updated[target]] = [updated[target], updated[ci]];
+    onUpdate({ ...item, columns: updated });
+  };
+
+  const moveLink = (ci: number, li: number, dir: -1 | 1) => {
+    const col = columns[ci];
+    const target = li + dir;
+    if (target < 0 || target >= col.links.length) return;
+    const updated = columns.map((c, i) => {
+      if (i !== ci) return c;
+      const links = [...c.links];
+      [links[li], links[target]] = [links[target], links[li]];
+      return { ...c, links };
+    });
+    onUpdate({ ...item, columns: updated });
+  };
+
   const addColumn = (type: MegaMenuColumnType = "links") => {
     const base = { heading: "New Section", type, links: type === "blank" ? [] : [{ label: "Link", href: "/link", desc: "" }] };
     onUpdate({
@@ -161,12 +182,11 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
                 <InlineField label="Description" value={col.desc || ""} onChange={v => updateColumn(ci, "desc", v)} placeholder="Text under the heading (optional)" />
               </div>
             </div>
-            <button 
-              onClick={() => removeColumn(ci)} 
-              className="bg-transparent border-none cursor-pointer text-red-300 text-lg mt-4 flex-shrink-0 hover:text-red-400 transition-colors"
-            >
-              ✕
-            </button>
+            <div className="flex flex-col gap-0.5 mt-4 flex-shrink-0">
+              <button onClick={() => moveColumn(ci, -1)} disabled={ci === 0} aria-label={`Move column ${ci + 1} up`} title="Move up (Alt+↑)" className="bg-transparent border-none cursor-pointer text-gray-400 text-xs hover:text-indigo-500 disabled:opacity-30 transition-colors">▲</button>
+              <button onClick={() => moveColumn(ci, 1)} disabled={ci === columns.length - 1} aria-label={`Move column ${ci + 1} down`} title="Move down (Alt+↓)" className="bg-transparent border-none cursor-pointer text-gray-400 text-xs hover:text-indigo-500 disabled:opacity-30 transition-colors">▼</button>
+              <button onClick={() => removeColumn(ci)} aria-label={`Remove column ${ci + 1}`} className="bg-transparent border-none cursor-pointer text-red-300 text-sm hover:text-red-400 transition-colors mt-1">✕</button>
+            </div>
           </div>
 
           {/* Column body: feature card or link list */}
@@ -187,12 +207,11 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
             <div key={li} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm transition-colors">
               <div className="flex justify-between items-center mb-1">
                 <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Link {li + 1}</span>
-                <button 
-                  onClick={() => removeLink(ci, li)} 
-                  className="bg-transparent border-none cursor-pointer text-red-300 text-[12px] hover:text-red-400 transition-colors"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => moveLink(ci, li, -1)} disabled={li === 0} aria-label={`Move link up`} className="bg-transparent border-none cursor-pointer text-gray-300 text-[10px] hover:text-indigo-500 disabled:opacity-30">▲</button>
+                  <button onClick={() => moveLink(ci, li, 1)} disabled={li === col.links.length - 1} aria-label={`Move link down`} className="bg-transparent border-none cursor-pointer text-gray-300 text-[10px] hover:text-indigo-500 disabled:opacity-30">▼</button>
+                  <button onClick={() => removeLink(ci, li)} aria-label={`Remove link`} className="bg-transparent border-none cursor-pointer text-red-300 text-[12px] hover:text-red-400 transition-colors">✕</button>
+                </div>
               </div>
               <InlineField label="Label" value={link.label} onChange={v => updateLink(ci, li, "label", v)} placeholder="Link label" />
               <InlineField label="URL" value={link.href} onChange={v => updateLink(ci, li, "href", v)} placeholder="/path" />

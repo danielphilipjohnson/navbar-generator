@@ -117,6 +117,28 @@ export const DESIGN_CATEGORIES: { id: string; label: string; icon: string; field
       { label: "Close behaviour", type: "select", appearanceKey: "closeBehaviour", options: ["On mouse leave", "On outside click", "On item click"] },
     ],
   },
+  {
+    id: "mobilemenu", label: "Mobile menu", icon: "📲",
+    fields: [
+      { label: "Menu pattern", type: "select", appearanceKey: "mobileMenuPattern", options: ["Drawer", "Accordion", "Dropdown", "Fullscreen"] },
+      { label: "Overflow", type: "select", appearanceKey: "overflowMode", options: ["Collapse", "Scroll", "Wrap"] },
+    ],
+  },
+  {
+    id: "sticky", label: "Sticky & scroll", icon: "📌",
+    fields: [
+      { label: "Mode", type: "select", appearanceKey: "stickyMode", options: ["None", "Sticky", "Fixed", "Hide on scroll", "Transparent to solid"] },
+      { label: "Start transparent", type: "toggle", appearanceKey: "transparentInitial" },
+    ],
+  },
+  {
+    id: "megagrid", label: "Mega menu grid", icon: "▦",
+    fields: [
+      { label: "Grid columns", type: "number", appearanceKey: "megaGridColumns" },
+      { label: "Grid gap (px)", type: "number", appearanceKey: "megaGridGap" },
+      { label: "Column width (px)", type: "number", appearanceKey: "megaColumnWidth" },
+    ],
+  },
 ];
 
 export const inputStyle: React.CSSProperties = {
@@ -140,7 +162,10 @@ export const CATEGORY_META: Record<string, { group: string; icon: string; label:
   borders: { group: "Navbar", icon: "⬜", label: "Borders" },
   shadows: { group: "Navbar", icon: "🌑", label: "Shadows" },
   behaviour: { group: "Responsive & Interaction", icon: "🖱️", label: "Behaviour" },
+  mobilemenu: { group: "Responsive & Interaction", icon: "📲", label: "Mobile menu" },
+  sticky: { group: "Responsive & Interaction", icon: "📌", label: "Sticky & scroll" },
   animation: { group: "Responsive & Interaction", icon: "✨", label: "Animation" },
+  megagrid: { group: "Navbar", icon: "▦", label: "Mega menu grid" },
   accessibility: { group: "Advanced", icon: "♿", label: "Accessibility" },
   customcss: { group: "Advanced", icon: "</>", label: "Custom CSS" },
 };

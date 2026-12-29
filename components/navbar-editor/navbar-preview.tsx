@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "./types";
 import { resolveTokenValue } from "@/lib/design-tokens";
 
@@ -7,23 +7,40 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || appearance.bgColor;
   const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
   const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || appearance.textColor;
+
+  const overrides = device !== "desktop" ? (appearance.responsiveOverrides[device] ?? {}) : {};
+  const effHeight = overrides.height ?? appearance.height;
+  const effPadding = overrides.padding ?? appearance.padding;
+  const effPaddingY = overrides.paddingY ?? appearance.paddingY;
+  const effFontSize = overrides.fontSize ?? appearance.fontSize;
+  const effLayout = overrides.layout ?? appearance.layout;
+
   const visibleItems = items.filter(it => {
-    if (device === "mobile") return it.visibleOnMobile !== false;
+    if (device === "mobile") return it.visibleOnMobile !== false && overrides.visible !== false;
     if (device === "tablet") return it.visibleOnTablet !== false;
     return true;
   });
   const {
-    logo, brandColor, fontFamily, fontSize, fontWeight, lineHeight,
+    logo, brandColor, fontFamily, fontWeight, lineHeight,
     textColor, hoverBg, activeBg, borderColor,
-    height, menuWidth, unit, borderRadius, borderWidth,
+    unit, borderRadius, borderWidth,
     menuShadow, shadowIntensity, shadowBlur, animationEffect, animationDuration,
+    openOn, openDelay, closeBehaviour, mobileMenuPattern, stickyMode,
+    overflowMode, megaGridColumns, megaGridGap, megaColumnWidth, a11y,
   } = appearance;
-  const sized = `${fontSize}${unit}`;
-  const navHeight = `${height}${unit}`;
+  const sized = `${effFontSize}${unit}`;
+  const navHeight = `${effHeight}${unit}`;
   const logoDot = logo.endsWith(".") ? "." : "";
   const logoBase = logoDot ? logo.slice(0, -1) : logo;
   const rootRef = useRef<HTMLDivElement>(null);
   const [dropdownLeft, setDropdownLeft] = useState<number | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [expandedAccordion, setExpandedAccordion] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [navVisible, setNavVisible] = useState(true);
+  const lastScrollY = useRef(0);
+
+  const reducedMotion = a11y.reducedMotion || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
   const shadowMap: Record<string, string> = {
     None: "none",
@@ -32,149 +49,283 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
     Strong: `0 16px ${shadowBlur * 1.5}px rgba(0,0,0,0.18)`,
   };
   const menuShadowStyle = menuShadow ? shadowMap[shadowIntensity] ?? shadowMap.Medium : "none";
-  const animStyle = animationEffect === "None" ? "none" : `${animationEffect.toLowerCase()} ${animationDuration}ms ease`;
+  const animStyle = reducedMotion || animationEffect === "None" ? "none" : `${animationEffect.toLowerCase()} ${animationDuration}ms ease`;
+  const focusRingStyle = a11y.focusRing ? `0 0 0 2px ${a11y.focusRingColor}` : "none";
 
-  const toggleMenu = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
-    if (activeMenu === id) {
-      setActiveMenu(null);
-      return;
-    }
+  // Sticky / scroll behaviour
+  useEffect(() => {
+    if (stickyMode === "none") return;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 10);
+      if (stickyMode === "hide-on-scroll") {
+        setNavVisible(y < lastScrollY.current || y < 50);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [stickyMode]);
+
+  // Keyboard: Escape closes menus
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setActiveMenu(null); setMobileOpen(false); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setActiveMenu]);
+
+  // Close on outside click
+  useEffect(() => {
+    if (closeBehaviour !== "On outside click" || !activeMenu) return;
+    const onClick = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setActiveMenu(null);
+    };
+    window.addEventListener("mousedown", onClick);
+    return () => window.removeEventListener("mousedown", onClick);
+  }, [closeBehaviour, activeMenu, setActiveMenu]);
+
+  const toggleMenu = useCallback((e: React.MouseEvent<HTMLButtonElement>, id: string) => {
+    if (activeMenu === id) { setActiveMenu(null); return; }
     const root = rootRef.current?.getBoundingClientRect();
     const btn = e.currentTarget.getBoundingClientRect();
     setDropdownLeft(root ? btn.left - root.left : 0);
     setActiveMenu(id);
+  }, [activeMenu, setActiveMenu]);
+
+  const handleMenuEnter = (id: string) => {
+    if (openOn !== "Hover") return;
+    if (openDelay > 0) {
+      setTimeout(() => setActiveMenu(id), openDelay);
+    } else {
+      setActiveMenu(id);
+    }
+  };
+
+  const isMobileDevice = device === "mobile";
+  const navStyle: React.CSSProperties = {
+    background: stickyMode === "transparent-solid" && !scrolled ? "transparent" : navBg,
+    height: navHeight,
+    padding: `${effPaddingY}px ${effPadding}px`,
+    margin: appearance.margin ? `${appearance.margin}px` : 0,
+    borderBottom: `${borderWidth}px solid ${borderColor}`,
+    fontFamily,
+    transition: reducedMotion ? "none" : "background 0.3s, transform 0.3s, box-shadow 0.3s",
+    ...(stickyMode === "sticky" ? { position: "sticky", top: 0, zIndex: 50 } : {}),
+    ...(stickyMode === "fixed" ? { position: "fixed", top: 0, left: 0, right: 0, zIndex: 50 } : {}),
+    ...(stickyMode === "hide-on-scroll" ? { position: "fixed", top: 0, left: 0, right: 0, zIndex: 50, transform: navVisible ? "translateY(0)" : "translateY(-100%)" } : {}),
+    ...(stickyMode === "transparent-solid" && scrolled ? { boxShadow: menuShadowStyle } : {}),
+    ...(effLayout === "floating" ? { borderRadius, boxShadow: menuShadowStyle, margin: `${appearance.margin || 8}px ${effPadding}px`, border: `${borderWidth}px solid ${borderColor}` } : {}),
+  };
+
+  const logoEl = (
+    <div className="font-extrabold text-xl tracking-tighter shrink-0" style={{ color: textColor }}>
+      {logoBase}
+      {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
+    </div>
+  );
+
+  const renderItem = (item: NavItem) => (
+    <div key={item.id} className="contents">
+      {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onAddItemAt(items.findIndex(x => x.id === item.id) + 1); }}
+          title="Insert nav item here"
+          className="w-5 h-5 rounded-full border border-dashed border-indigo-300 bg-white text-indigo-400 text-xs font-bold flex items-center justify-center cursor-pointer hover:bg-indigo-50 hover:border-indigo-400 hover:text-indigo-500 shrink-0 self-center transition-colors"
+        >
+          +
+        </button>
+      )}
+      <div
+        className="relative"
+        style={interactionMode === "edit" && selectedId && selectedId !== item.id ? { opacity: 0.35, transition: "opacity 0.15s" } : { transition: "opacity 0.15s" }}
+      >
+        {selectedId === item.id && (
+          <span className="absolute -top-[22px] left-0 bg-indigo-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-20 whitespace-nowrap pointer-events-none">
+            {item.label}
+          </span>
+        )}
+        {item.isCta && item.type === "link" ? (
+          <button
+            onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
+            aria-label={a11y.ariaLabels ? `${item.label} (call to action)` : undefined}
+            style={{ backgroundColor: ctaBg, fontSize: sized, color: "#fff", border: "none", borderRadius: `${borderRadius}px`, padding: "8px 18px", fontWeight: 600, cursor: "pointer", marginLeft: 8, ...(selectedId === item.id ? { boxShadow: focusRingStyle } : {}) }}
+          >
+            {item.label}
+          </button>
+        ) : (
+          <button
+            onClick={(e) => {
+              if (interactionMode === "preview") toggleMenu(e, item.id);
+              else onSelectItem?.(item.id);
+            }}
+            onMouseEnter={() => handleMenuEnter(item.id)}
+            aria-expanded={activeMenu === item.id}
+            aria-haspopup={item.type === "dropdown" || item.type === "mega" ? "true" : undefined}
+            aria-label={a11y.ariaLabels ? item.label : undefined}
+            className="border-none cursor-pointer flex items-center gap-1 transition-colors"
+            style={{
+              fontSize: sized, fontWeight, lineHeight, borderRadius: `${borderRadius}px`,
+              padding: "8px 14px",
+              background: activeMenu === item.id ? activeBg : "transparent",
+              color: linkColor,
+              outline: "none",
+              ...(selectedId === item.id ? { boxShadow: focusRingStyle } : {}),
+            }}
+            onFocus={e => { if (a11y.focusRing) e.currentTarget.style.boxShadow = focusRingStyle; }}
+            onBlur={e => { e.currentTarget.style.boxShadow = selectedId === item.id ? focusRingStyle : "none"; }}
+            onMouseLeave={e => { if (activeMenu !== item.id) e.currentTarget.style.background = "transparent"; }}
+          >
+            {item.label}
+            {(item.type === "dropdown" || item.type === "mega") && <span className="text-[10px] opacity-50 mt-0.5" aria-hidden="true">▾</span>}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const linksRow = (list: NavItem[]) => (
+    <div className={overflowMode === "scroll" ? "flex items-center gap-4 overflow-x-auto" : overflowMode === "wrap" ? "flex items-center gap-4 flex-wrap" : "flex items-center gap-4 overflow-hidden"}>{list.map(renderItem)}</div>
+  );
+
+  const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
+  const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
+  const ctas = <>{ctaItems.map(renderItem)}</>;
+
+  const renderDesktopLayout = () => {
+    switch (effLayout) {
+      case "logo-left-links-centre":
+        return <>{logoEl}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{linksRow(linkItems)}</div>{ctas}</>;
+      case "logo-left-links-left":
+        return <>{logoEl}{linksRow(linkItems)}<div style={{ flex: 1 }} />{ctas}</>;
+      case "logo-centre-split": {
+        const half = Math.ceil(linkItems.length / 2);
+        return <>
+          <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{linksRow(linkItems.slice(0, half))}</div>
+          {logoEl}
+          <div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{linksRow(linkItems.slice(half))}</div>
+          {ctas}
+        </>;
+      }
+      case "stacked":
+        return <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, width: "100%" }}>
+          {logoEl}
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div>
+        </div>;
+      case "floating":
+      default:
+        return <>{logoEl}<div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div></>;
+    }
+  };
+
+  // Mobile menu content per pattern
+  const renderMobileMenu = () => {
+    if (!mobileOpen) return null;
+    const surface = navBg;
+    const baseStyle: React.CSSProperties = { background: surface, color: linkColor, fontFamily };
+    switch (mobileMenuPattern) {
+      case "fullscreen":
+        return (
+          <div style={{ position: "fixed", inset: 0, zIndex: 200, ...baseStyle, display: "flex", flexDirection: "column", padding: 24, animation: animStyle }} role="dialog" aria-modal="true" aria-label="Navigation menu">
+            <button onClick={() => setMobileOpen(false)} aria-label="Close menu" style={{ alignSelf: "flex-end", background: "none", border: "none", fontSize: 24, cursor: "pointer", color: linkColor }}>✕</button>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 20 }}>
+              {visibleItems.map(item => (
+                <div key={item.id}>
+                  <button onClick={() => { setActiveMenu(activeMenu === item.id ? null : item.id); if (item.type === "link") setMobileOpen(false); }} style={{ width: "100%", textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 18, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+                    {item.label} {(item.type === "dropdown" || item.type === "mega") && "▾"}
+                  </button>
+                  {activeMenu === item.id && item.type === "dropdown" && (item as DropdownNavItem).children?.map(c => (
+                    <div key={c.id} style={{ paddingLeft: 16, padding: "8px 0 8px 16px", fontSize: 15, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{c.label}</div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      case "accordion":
+        return (
+          <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 100, ...baseStyle, borderBottom: `${borderWidth}px solid ${borderColor}`, boxShadow: menuShadowStyle, animation: animStyle }} role="menu">
+            {visibleItems.map(item => (
+              <div key={item.id}>
+                <button
+                  onClick={() => setExpandedAccordion(expandedAccordion === item.id ? null : item.id)}
+                  aria-expanded={expandedAccordion === item.id}
+                  style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", padding: "14px 20px", fontSize: 15, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}
+                >
+                  {item.label}
+                  {(item.type === "dropdown" || item.type === "mega") && <span aria-hidden="true">{expandedAccordion === item.id ? "▴" : "▾"}</span>}
+                </button>
+                {expandedAccordion === item.id && (item.type === "dropdown" || item.type === "mega") && (
+                  <div style={{ paddingLeft: 20, background: hoverBg }}>
+                    {(item as DropdownNavItem).children?.map(c => <div key={c.id} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{c.label}</div>)}
+                    {(item as MegaNavItem).columns?.flatMap(c => c.links).map((l, i) => <div key={i} style={{ padding: "10px 0", fontSize: 14, borderBottom: `${borderWidth}px solid ${borderColor}` }}>{l.label}</div>)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      case "dropdown":
+        return (
+          <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 100, ...baseStyle, borderBottom: `${borderWidth}px solid ${borderColor}`, boxShadow: menuShadowStyle, animation: animStyle }} role="menu">
+            {visibleItems.map(item => (
+              <button key={item.id} onClick={() => { setMobileOpen(false); if (item.type !== "link") setActiveMenu(item.id); }} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "14px 20px", fontSize: 15, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        );
+      case "drawer":
+      default:
+        return (
+          <>
+            <div onClick={() => setMobileOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 150 }} aria-hidden="true" />
+            <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: "min(320px, 85vw)", zIndex: 200, ...baseStyle, boxShadow: menuShadowStyle, padding: 20, overflowY: "auto", animation: animStyle }} role="dialog" aria-modal="true" aria-label="Navigation menu">
+              <button onClick={() => setMobileOpen(false)} aria-label="Close menu" style={{ position: "absolute", top: 12, right: 12, background: "none", border: "none", fontSize: 18, cursor: "pointer", color: linkColor }}>✕</button>
+              <div style={{ marginTop: 32, display: "flex", flexDirection: "column" }}>
+                {visibleItems.map(item => (
+                  <button key={item.id} onClick={() => { if (item.type === "link") setMobileOpen(false); else setActiveMenu(activeMenu === item.id ? null : item.id); }} style={{ textAlign: "left", background: "none", border: "none", padding: "12px 0", fontSize: 16, fontWeight: 600, color: linkColor, cursor: "pointer", borderBottom: `${borderWidth}px solid ${borderColor}` }}>
+                    {item.label} {(item.type === "dropdown" || item.type === "mega") && "▾"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        );
+    }
   };
 
   return (
     <div ref={rootRef} className="relative font-sans">
-      <nav
-        className="flex items-center justify-between relative z-10"
-        style={{
-          background: navBg,
-          height: navHeight,
-          padding: `${appearance.paddingY}px ${appearance.padding}px`,
-          margin: appearance.margin ? `${appearance.margin}px` : 0,
-          borderBottom: `${borderWidth}px solid ${borderColor}`,
-          fontFamily,
-        }}
-      >
-        {(() => {
-          const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
-          const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
-          const logoEl = (
-            <div className="font-extrabold text-xl tracking-tighter shrink-0" style={{ color: textColor }}>
-              {logoBase}
-              {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
-            </div>
-          );
-          const renderItem = (item: NavItem) => (
-            <div key={item.id} className="contents">
-            {interactionMode === "edit" && onAddItemAt && items.findIndex(x => x.id === item.id) < items.length - 1 && (
-              <button
-                onClick={(e) => { e.stopPropagation(); onAddItemAt(items.findIndex(x => x.id === item.id) + 1); }}
-                title="Insert nav item here"
-                className="w-5 h-5 rounded-full border border-dashed border-indigo-300 bg-white text-indigo-400 text-xs font-bold flex items-center justify-center cursor-pointer hover:bg-indigo-50 hover:border-indigo-400 hover:text-indigo-500 shrink-0 self-center transition-colors"
-              >
-                +
-              </button>
-            )}
-            <div
-              className="relative"
-              style={interactionMode === "edit" && selectedId && selectedId !== item.id ? { opacity: 0.35, transition: "opacity 0.15s" } : { transition: "opacity 0.15s" }}
+      {a11y.skipLink && <a href="#main-content" className="sr-only focus:not-sr-only" style={{ position: "absolute", left: -9999 }}>Skip to content</a>}
+      <nav aria-label="Main navigation" style={navStyle} className="flex items-center justify-between relative z-10">
+        {isMobileDevice ? (
+          <>
+            {logoEl}
+            <button
+              onClick={() => setMobileOpen(o => !o)}
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+              style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: textColor, padding: 4 }}
             >
-              {selectedId === item.id && (
-                <span className="absolute -top-[22px] left-0 bg-indigo-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded z-20 whitespace-nowrap pointer-events-none">
-                  {item.label}
-                </span>
-              )}
-              {item.isCta && item.type === "link" ? (
-                <button
-                  onClick={() => { if (interactionMode === "edit") onSelectItem?.(item.id); }}
-                  className="text-white border-none rounded-lg px-[18px] py-2 font-semibold cursor-pointer ml-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: ctaBg, fontSize: sized, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
-                >
-                  {item.label}
-                </button>
-              ) : (
-                <button
-                  onClick={(e) => {
-                    if (interactionMode === "preview") toggleMenu(e, item.id);
-                    else onSelectItem?.(item.id);
-                  }}
-                  className="border-none cursor-pointer flex items-center gap-1 transition-colors"
-                  style={{
-                    fontSize: sized,
-                    fontWeight,
-                    lineHeight,
-                    borderRadius: `${borderRadius}px`,
-                    padding: "8px 14px",
-                    background: activeMenu === item.id ? activeBg : "transparent",
-                    color: linkColor,
-                    ...(selectedId === item.id ? { boxShadow: `0 0 0 2px ${brandColor}` } : {}),
-                  }}
-                  onMouseEnter={e => { if (activeMenu !== item.id) e.currentTarget.style.background = hoverBg; }}
-                  onMouseLeave={e => { if (activeMenu !== item.id) e.currentTarget.style.background = "transparent"; }}
-                >
-                  {item.label}
-                  {(item.type === "dropdown" || item.type === "mega") && (
-                    <span className="text-[10px] opacity-50 mt-0.5">▾</span>
-                  )}
-                </button>
-              )}
-
-            </div>
-            </div>
-          );
-          const linksRow = (list: NavItem[], style: React.CSSProperties = {}) => (
-            <div className="flex items-center gap-4 overflow-x-auto" style={style}>{list.map(renderItem)}</div>
-          );
-          const ctas = <>{ctaItems.map(renderItem)}</>;
-          switch (appearance.layout) {
-            case "logo-left-links-centre":
-              return <>{logoEl}<div style={{ flex: 1, display: "flex", justifyContent: "center" }}>{linksRow(linkItems)}</div>{ctas}</>;
-            case "logo-left-links-left":
-              return <>{logoEl}{linksRow(linkItems)}<div style={{ flex: 1 }} />{ctas}</>;
-            case "logo-centre-split": {
-              const half = Math.ceil(linkItems.length / 2);
-              return <>
-                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{linksRow(linkItems.slice(0, half))}</div>
-                {logoEl}
-                <div style={{ flex: 1, display: "flex", justifyContent: "flex-start" }}>{linksRow(linkItems.slice(half))}</div>
-                {ctas}
-              </>;
-            }
-            default:
-              return <>{logoEl}<div style={{ display: "flex", alignItems: "center", gap: 16 }}>{linksRow(linkItems)}{ctas}</div></>;
-          }
-        })()}
+              {mobileOpen ? "✕" : "☰"}
+            </button>
+          </>
+        ) : renderDesktopLayout()}
       </nav>
 
-      {/* Dropdown — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
-      {(() => {
+      {/* Mobile menu overlay */}
+      {isMobileDevice && renderMobileMenu()}
+
+      {/* Dropdown */}
+      {!isMobileDevice && (() => {
         const dd = visibleItems.find(i => i.id === activeMenu && i.type === "dropdown") as DropdownNavItem | undefined;
         if (!dd || dropdownLeft === null) return null;
         return (
-          <div
-            className="absolute overflow-hidden z-[100]"
-            style={{
-              top: "calc(100% + 8px)",
-              left: dropdownLeft,
-              minWidth: menuWidth,
-              background: navBg,
-              border: `${borderWidth}px solid ${borderColor}`,
-              borderRadius,
-              boxShadow: menuShadowStyle,
-              animation: animStyle,
-            }}
-          >
-            {dd.children?.map((child) => (
-              <div
-                key={child.id}
-                className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors"
-                style={{ color: linkColor, borderBottom: `${borderWidth}px solid ${borderColor}` }}
-                onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }}
-                onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
-              >
+          <div role="menu" className="absolute overflow-hidden z-[100]" style={{ top: "calc(100% + 8px)", left: dropdownLeft, minWidth: appearance.menuWidth, background: navBg, border: `${borderWidth}px solid ${borderColor}`, borderRadius, boxShadow: menuShadowStyle, animation: animStyle }}>
+            {dd.children?.map((child, idx) => (
+              <div key={child.id} role="menuitem" tabIndex={0} className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors" style={{ color: linkColor, borderBottom: idx < dd.children.length - 1 ? `${borderWidth}px solid ${borderColor}` : "none" }} onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
                 {child.label}
               </div>
             ))}
@@ -182,126 +333,63 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         );
       })()}
 
-      {/* Mega Menu — absolute under the nav, outside the links row so overflow-x-auto can't clip it */}
-      {(() => {
+      {/* Mega Menu */}
+      {!isMobileDevice && (() => {
         const mega = visibleItems.find(i => i.id === activeMenu && i.type === "mega") as MegaNavItem | undefined;
         if (!mega) return null;
         return (
-          <div
-            className="absolute left-0 right-0 top-full z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto"
-            style={{
-              background: navBg,
-              borderBottom: `${borderWidth}px solid ${borderColor}`,
-              boxShadow: menuShadowStyle,
-              animation: animStyle,
-              fontFamily,
-            }}
-          >
+          <div role="menu" className="absolute left-0 right-0 top-full z-[100] py-7 flex flex-wrap max-h-[70vh] overflow-y-auto px-4 sm:px-[60px]" style={{ gap: megaGridGap, background: navBg, borderBottom: `${borderWidth}px solid ${borderColor}`, boxShadow: menuShadowStyle, animation: animStyle, fontFamily }}>
             {mega.columns?.map((col, ci) => (
-              <div key={ci}>
+              <div key={ci} style={{ width: megaColumnWidth, flexShrink: 0 }}>
                 {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) ? (
-                  <div
-                    className="w-[240px] rounded-2xl p-4 flex flex-col text-white overflow-hidden"
-                    style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}
-                  >
-                    {col.feature.badge && (
-                      <span className="self-start bg-white/90 text-gray-900 text-[10px] font-bold rounded-full px-2 py-0.5 mb-2">
-                        {col.feature.badge}
-                      </span>
-                    )}
-                    {col.feature.image && (
-                      <div
-                        className="w-full h-20 rounded-lg mb-2 bg-white/20 bg-cover bg-center"
-                        style={{ backgroundImage: `url(${col.feature.image})` }}
-                      />
-                    )}
+                  <div className="rounded-2xl p-4 flex flex-col text-white overflow-hidden" style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}>
+                    {col.feature.badge && <span className="self-start bg-white/90 text-gray-900 text-[10px] font-bold rounded-full px-2 py-0.5 mb-2">{col.feature.badge}</span>}
+                    {col.feature.image && <div className="w-full h-20 rounded-lg mb-2 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${col.feature.image})` }} />}
                     <div className="text-sm font-bold leading-snug mb-0.5">{col.feature.title}</div>
-                    {col.feature.desc && (
-                      <div className="text-[11px] text-white/80 mb-2 leading-snug">{col.feature.desc}</div>
-                    )}
-                    {col.feature.ctaLabel && (
-                      <span className="mt-auto inline-flex items-center gap-1 bg-white text-gray-900 text-xs font-semibold rounded-lg px-3 py-1.5 self-start cursor-pointer">
-                        {col.feature.ctaLabel} →
-                      </span>
-                    )}
+                    {col.feature.desc && <div className="text-[11px] text-white/80 mb-2 leading-snug">{col.feature.desc}</div>}
+                    {col.feature.ctaLabel && <span className="mt-auto inline-flex items-center gap-1 bg-white text-gray-900 text-xs font-semibold rounded-lg px-3 py-1.5 self-start cursor-pointer">{col.feature.ctaLabel} →</span>}
                   </div>
                 ) : (
-                <>
-                <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: linkColor, opacity: 0.5 }}>
-                  {col.icon && <span>{col.icon}</span>}
-                  {col.heading}
-                </div>
-                {col.desc && (
-                  <div className="text-xs mb-3 leading-snug" style={{ color: linkColor, opacity: 0.6 }}>{col.desc}</div>
-                )}
-                {col.links.map((link, li) => (
-                  <div key={li} className="mb-2.5 cursor-pointer group">
-                    <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: linkColor }}>
-                      {link.icon && <span>{link.icon}</span>}
-                      {link.label}
+                  <>
+                    <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: linkColor, opacity: 0.5 }}>
+                      {col.icon && <span aria-hidden="true">{col.icon}</span>}{col.heading}
                     </div>
-                    {link.desc && (
-                      <div className="text-xs mt-0.5 transition-colors" style={{ color: linkColor, opacity: 0.6 }}>
-                        {link.desc}
+                    {col.desc && <div className="text-xs mb-3 leading-snug" style={{ color: linkColor, opacity: 0.6 }}>{col.desc}</div>}
+                    {col.links.map((link, li) => (
+                      <div key={li} role="menuitem" className="mb-2.5 cursor-pointer group">
+                        <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: linkColor }}>
+                          {link.icon && <span aria-hidden="true">{link.icon}</span>}{link.label}
+                        </div>
+                        {link.desc && <div className="text-xs mt-0.5" style={{ color: linkColor, opacity: 0.6 }}>{link.desc}</div>}
                       </div>
-                    )}
-                  </div>
-                ))}
-                </>
+                    ))}
+                  </>
                 )}
               </div>
             ))}
             {mega.grid && mega.grid.items.length > 0 && (
               <div className="w-full">
-                {mega.grid.heading && (
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-3">
-                    {mega.grid.heading}
-                  </div>
-                )}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
+                {mega.grid.heading && <div className="text-[11px] font-bold uppercase tracking-widest mb-3" style={{ color: linkColor, opacity: 0.5 }}>{mega.grid.heading}</div>}
+                <div className="grid gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${megaGridColumns}, minmax(0, 1fr))` }}>
                   {mega.grid.items.map((g, gi) => (
                     <div key={gi} className="cursor-pointer group">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="w-7 h-7 rounded-md bg-indigo-50 flex items-center justify-center text-sm shrink-0">
-                          {g.icon || "🔹"}
-                        </span>
-                        <span className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors">
-                          {g.title}
-                        </span>
+                        <span className="w-7 h-7 rounded-md flex items-center justify-center text-sm shrink-0" style={{ background: hoverBg }} aria-hidden="true">{g.icon || "🔹"}</span>
+                        <span className="text-sm font-semibold transition-colors" style={{ color: linkColor }}>{g.title}</span>
                       </div>
-                      {g.desc && (
-                        <div className="text-xs text-gray-500 leading-snug pl-9">{g.desc}</div>
-                      )}
+                      {g.desc && <div className="text-xs leading-snug pl-9" style={{ color: linkColor, opacity: 0.6 }}>{g.desc}</div>}
                     </div>
                   ))}
                 </div>
               </div>
             )}
             {mega.featured && (
-              <div
-                className="w-[280px] shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden"
-                style={{ background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}
-              >
-                {mega.featured.badge && (
-                  <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">
-                    {mega.featured.badge}
-                  </span>
-                )}
-                {mega.featured.image && (
-                  <div
-                    className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center"
-                    style={{ backgroundImage: `url(${mega.featured.image})` }}
-                  />
-                )}
+              <div className="shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden" style={{ width: 280, background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)" }}>
+                {mega.featured.badge && <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">{mega.featured.badge}</span>}
+                {mega.featured.image && <div className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${mega.featured.image})` }} />}
                 <div className="text-lg font-bold leading-snug mb-1">{mega.featured.title}</div>
-                {mega.featured.desc && (
-                  <div className="text-sm text-white/80 mb-4 leading-snug">{mega.featured.desc}</div>
-                )}
-                {mega.featured.ctaLabel && (
-                  <span className="mt-auto inline-flex items-center justify-center gap-1 bg-white text-gray-900 text-sm font-semibold rounded-lg px-4 py-2 self-start cursor-pointer">
-                    {mega.featured.ctaLabel} →
-                  </span>
-                )}
+                {mega.featured.desc && <div className="text-sm text-white/80 mb-4 leading-snug">{mega.featured.desc}</div>}
+                {mega.featured.ctaLabel && <span className="mt-auto inline-flex items-center justify-center gap-1 bg-white text-gray-900 text-sm font-semibold rounded-lg px-4 py-2 self-start cursor-pointer">{mega.featured.ctaLabel} →</span>}
               </div>
             )}
           </div>

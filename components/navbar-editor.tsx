@@ -564,6 +564,26 @@ export default function NavbarEditor() {
                   <div style={{ fontWeight: 600, color: "#9ca3af" }}>Page content area</div>
                   <div style={{ color: "#d1d5db", fontSize: 12 }}>Click nav items above to preview menus</div>
                 </div>
+                {/* Page-context hero sections */}
+                <div id="main-content" style={{ padding: isMobile ? "24px 16px" : "48px 60px", display: "flex", flexDirection: "column", gap: 32 }}>
+                  <div style={{ borderRadius: 16, padding: isMobile ? "32px 20px" : "56px 48px", background: "linear-gradient(135deg, #6366f1, #8b5cf6)", color: "#fff" }}>
+                    <div style={{ fontSize: isMobile ? 24 : 36, fontWeight: 800, lineHeight: 1.15, maxWidth: 560 }}>Build faster with a smarter navigation system</div>
+                    <div style={{ fontSize: 14, opacity: 0.85, marginTop: 12, maxWidth: 480 }}>Design, preview and export production-ready navbars in minutes.</div>
+                    <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+                      <span style={{ background: "#fff", color: "#6366f1", fontWeight: 700, fontSize: 13, borderRadius: 8, padding: "10px 20px" }}>Get started</span>
+                      <span style={{ border: "1px solid rgba(255,255,255,0.5)", color: "#fff", fontWeight: 600, fontSize: 13, borderRadius: 8, padding: "10px 20px" }}>Live demo</span>
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: 16 }}>
+                    {[["⚡", "Fast setup", "Import your design tokens and start editing immediately."], ["🎨", "On-brand", "Every colour and font follows your design system."], ["📦", "Export ready", "Copy production code with token references preserved."]].map(([icon, title, desc]) => (
+                      <div key={title} style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 20, background: "#fff" }}>
+                        <div style={{ fontSize: 24, marginBottom: 8 }}>{icon}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: "#1a1a2e", marginBottom: 4 }}>{title}</div>
+                        <div style={{ fontSize: 12, color: "#6b7280", lineHeight: 1.5 }}>{desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             ) : (
               <div>

@@ -439,6 +439,37 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         )
       )}
     </>
+  ) : openId === "accessibility" ? (
+    <>
+      {([
+        ["reducedMotion", "Respect reduced motion", "Disables animations for users who prefer less motion"],
+        ["focusRing", "Visible focus ring", "Shows a clear outline on keyboard-focused items"],
+        ["ariaLabels", "ARIA labels", "Adds aria-label, aria-expanded and role attributes"],
+        ["skipLink", "Skip to content link", "Adds a skip-link as the first focusable element"],
+      ] as const).map(([key, label, desc]) => (
+        <div key={key} style={{ marginBottom: 14 }}>
+          <button
+            onClick={() => onAppearanceField("a11y", { ...appearance.a11y, [key]: !appearance.a11y[key as keyof typeof appearance.a11y] })}
+            style={{ ...inputStyle, display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", fontWeight: 600, color: appearance.a11y[key as keyof typeof appearance.a11y] ? "#6366f1" : "#374151", textAlign: "left" }}
+          >
+            <span>
+              {label}
+              <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "#9ca3af", marginTop: 2 }}>{desc}</span>
+            </span>
+            <span style={{ width: 32, height: 18, borderRadius: 10, background: appearance.a11y[key as keyof typeof appearance.a11y] ? "#6366f1" : "#d1d5db", position: "relative", display: "inline-block", flexShrink: 0, transition: "background 0.15s" }}>
+              <span style={{ position: "absolute", top: 2, left: appearance.a11y[key as keyof typeof appearance.a11y] ? 16 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
+            </span>
+          </button>
+        </div>
+      ))}
+      <div style={{ marginBottom: 14 }}>
+        <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", display: "block", marginBottom: 5 }}>Focus ring colour</label>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="color" value={appearance.a11y.focusRingColor} onChange={e => onAppearanceField("a11y", { ...appearance.a11y, focusRingColor: e.target.value })} style={{ width: 36, height: 30, borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer" }} />
+          <span style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{appearance.a11y.focusRingColor}</span>
+        </div>
+      </div>
+    </>
   ) : (
     <div style={{ fontSize: 13, color: "#9ca3af" }}>Coming soon.</div>
   );
