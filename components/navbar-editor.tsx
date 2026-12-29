@@ -17,6 +17,7 @@ import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
 import { historyReducer, initHistory, createInitialState, actions, historyActions, selectSelectedItem, canUndo, canRedo } from "./navbar-editor/store";
 import { saveDraft, loadDraft } from "./navbar-editor/autosave";
+import { downloadProject, importProjectFile } from "./navbar-editor/project-io";
 
 const TEMPLATES: Templates = {
   simple: {
@@ -1312,6 +1313,7 @@ export default function NavbarEditor() {
   const isMobile = useMediaQuery("(max-width: 860px)");
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const resizingSidebar = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const startSidebarResize = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -1413,6 +1415,55 @@ export default function NavbarEditor() {
               Saved {new Date(lastSavedAt).toLocaleTimeString()}
             </span>
           )}
+          <button
+            onClick={() => downloadProject(state)}
+            title="Export project as JSON"
+            style={{
+              background: "#2d2d4e",
+              color: "#fff",
+              border: "none",
+              borderRadius: 7,
+              width: 32,
+              height: 30,
+              fontSize: 14,
+              cursor: "pointer",
+            }}
+          >
+            ⬇
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            title="Import project from JSON"
+            style={{
+              background: "#2d2d4e",
+              color: "#fff",
+              border: "none",
+              borderRadius: 7,
+              width: 32,
+              height: 30,
+              fontSize: 14,
+              cursor: "pointer",
+            }}
+          >
+            ⬆
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: "none" }}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              const imported = await importProjectFile(file);
+              if (imported) {
+                dispatch(actions.hydrate(imported));
+              } else {
+                alert("Invalid project file. Expected a navcms JSON export with a matching version.");
+              }
+            }}
+          />
           <button
             onClick={() => dispatch(historyActions.undo())}
             disabled={!canUndo(history)}
