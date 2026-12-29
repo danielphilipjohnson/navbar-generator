@@ -533,12 +533,47 @@ function useMediaQuery(query: string) {
   );
 }
 
-const THEME_PRESETS = [
-  { name: "Modern SaaS", accent: "#6366f1", bg: "#ffffff" },
-  { name: "Minimal", accent: "#111827", bg: "#ffffff" },
-  { name: "Corporate", accent: "#1e40af", bg: "#f8fafc" },
-  { name: "E-commerce", accent: "#ea580c", bg: "#fff7ed" },
-  { name: "Editorial", accent: "#292524", bg: "#faf9f7" },
+const THEME_PRESETS: { name: string; accent: string; bg: string; theme: Partial<AppearanceSettings> }[] = [
+  {
+    name: "Modern SaaS", accent: "#6366f1", bg: "#ffffff",
+    theme: {
+      brandColor: "#6366f1", bgColor: "#ffffff", textColor: "#1a1a2e",
+      hoverBg: "#f5f3ff", activeBg: "#eef2ff", borderColor: "#e5e7eb",
+      fontFamily: "Inter", fontWeight: "500", borderRadius: 12, menuShadow: true, shadowIntensity: "Medium",
+    },
+  },
+  {
+    name: "Minimal", accent: "#111827", bg: "#ffffff",
+    theme: {
+      brandColor: "#111827", bgColor: "#ffffff", textColor: "#111827",
+      hoverBg: "#f3f4f6", activeBg: "#e5e7eb", borderColor: "#e5e7eb",
+      fontFamily: "Inter", fontWeight: "400", borderRadius: 4, menuShadow: false, shadowIntensity: "None",
+    },
+  },
+  {
+    name: "Corporate", accent: "#1e40af", bg: "#f8fafc",
+    theme: {
+      brandColor: "#1e40af", bgColor: "#f8fafc", textColor: "#1e293b",
+      hoverBg: "#e0e7ff", activeBg: "#c7d2fe", borderColor: "#cbd5e1",
+      fontFamily: "Inter", fontWeight: "600", borderRadius: 6, menuShadow: true, shadowIntensity: "Light",
+    },
+  },
+  {
+    name: "E-commerce", accent: "#ea580c", bg: "#fff7ed",
+    theme: {
+      brandColor: "#ea580c", bgColor: "#fff7ed", textColor: "#431407",
+      hoverBg: "#ffedd5", activeBg: "#fed7aa", borderColor: "#fdba74",
+      fontFamily: "DM Sans", fontWeight: "600", borderRadius: 10, menuShadow: true, shadowIntensity: "Strong",
+    },
+  },
+  {
+    name: "Editorial", accent: "#292524", bg: "#faf9f7",
+    theme: {
+      brandColor: "#292524", bgColor: "#faf9f7", textColor: "#292524",
+      hoverBg: "#f5f5f4", activeBg: "#e7e5e4", borderColor: "#d6d3d1",
+      fontFamily: "Georgia", fontWeight: "400", borderRadius: 2, menuShadow: false, shadowIntensity: "None",
+    },
+  },
 ];
 
 type SettingField = {
@@ -700,9 +735,10 @@ function SpacingBox({ appearance, onAppearanceField }: {
   );
 }
 
-function DesignSettingsPanel({ appearance, onAppearanceField }: {
+function DesignSettingsPanel({ appearance, onAppearanceField, onApplyTheme }: {
   appearance: AppearanceSettings;
   onAppearanceField: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
+  onApplyTheme: (theme: Partial<AppearanceSettings>) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [preset, setPreset] = useState("Modern SaaS");
@@ -783,7 +819,7 @@ function DesignSettingsPanel({ appearance, onAppearanceField }: {
       {THEME_PRESETS.map(p => (
         <button
           key={p.name}
-          onClick={() => setPreset(p.name)}
+          onClick={() => { setPreset(p.name); onApplyTheme(p.theme); }}
           style={{
             textAlign: "left",
             cursor: "pointer",
@@ -1459,7 +1495,11 @@ export default function NavbarEditor() {
             ) : sidePanel === "templates" ? (
               <TemplatesPanel selectedTemplate={selectedTemplate} onSelect={loadTemplate} />
             ) : (
-              <DesignSettingsPanel appearance={appearance} onAppearanceField={setAppearanceField} />
+              <DesignSettingsPanel
+                appearance={appearance}
+                onAppearanceField={setAppearanceField}
+                onApplyTheme={(theme) => dispatch(actions.setAppearance({ ...appearance, ...theme }))}
+              />
             )}
           </div>
         </div>
