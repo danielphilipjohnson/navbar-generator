@@ -1,5 +1,6 @@
 import type { ProjectState, HistoryState } from "./store";
 import { PROJECT_VERSION } from "./store";
+import { migrateProject } from "./validation";
 
 export interface ProjectFile {
   app: "navcms";
@@ -33,11 +34,7 @@ export function parseProjectJson(raw: string): ProjectState | null {
   try {
     const parsed = JSON.parse(raw) as ProjectFile;
     if (!parsed || parsed.app !== "navcms") return null;
-    if (parsed.version !== PROJECT_VERSION) return null;
-    const s = parsed.state;
-    if (!s || !Array.isArray(s.items) || !s.appearance || typeof s.appearance !== "object") return null;
-    if (typeof s.selectedTemplate !== "string") return null;
-    return s;
+    return migrateProject({ version: parsed.version, state: parsed.state });
   } catch {
     return null;
   }

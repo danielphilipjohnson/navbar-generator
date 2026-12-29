@@ -1,5 +1,6 @@
 import type { ProjectState } from "./store";
 import { PROJECT_VERSION } from "./store";
+import { migrateProject } from "./validation";
 
 const STORAGE_KEY = "navcms-draft-v1";
 
@@ -28,10 +29,7 @@ export function loadDraft(): ProjectState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedDraft;
     if (!parsed || typeof parsed !== "object") return null;
-    if (parsed.version !== PROJECT_VERSION) return null;
-    const s = parsed.state;
-    if (!s || !Array.isArray(s.items) || !s.appearance || typeof s.appearance !== "object") return null;
-    return s;
+    return migrateProject({ version: parsed.version, state: parsed.state });
   } catch {
     return null;
   }
