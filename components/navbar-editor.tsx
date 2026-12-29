@@ -401,7 +401,12 @@ export default function NavbarEditor() {
             ) : sidePanel === "templates" ? (
               <TemplatesPanel selectedTemplate={selectedTemplate} onSelect={loadTemplate} />
             ) : sidePanel === "projects" ? (
-              <ProjectsPanel currentState={state} onLoadProject={(s) => dispatch(actions.hydrate(s))} />
+              <ProjectsPanel
+                currentState={state}
+                onLoadProject={(s) => dispatch(actions.hydrate(s))}
+                onImportItems={(items) => dispatch(actions.setItems(items))}
+                onImportTokens={(t) => dispatch(actions.setTokens(t))}
+              />
             ) : (
               <DesignSettingsPanel
                 appearance={appearance}
