@@ -4,21 +4,35 @@ import type { NavbarPreviewProps, DropdownNavItem, MegaNavItem, NavItem } from "
 import { resolveTokenValue } from "@/lib/design-tokens";
 
 export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, selectedId, onSelectItem, onAddItemAt, interactionMode, device = "desktop", tokens, mappings }: NavbarPreviewProps) {
-  const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || "#ffffff";
+  const navBg = (tokens && mappings && resolveTokenValue(mappings.navbarBackground, tokens)) || appearance.bgColor;
   const ctaBg = (tokens && mappings && resolveTokenValue(mappings.ctaBackground, tokens)) || appearance.brandColor;
-  const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || "#1a1a2e";
+  const linkColor = (tokens && mappings && resolveTokenValue(mappings.linkColor, tokens)) || appearance.textColor;
   const visibleItems = items.filter(it => {
     if (device === "mobile") return it.visibleOnMobile !== false;
     if (device === "tablet") return it.visibleOnTablet !== false;
     return true;
   });
-  const { logo, brandColor, fontSize, height, unit } = appearance;
+  const {
+    logo, brandColor, fontFamily, fontSize, fontWeight, lineHeight,
+    textColor, hoverBg, activeBg, borderColor,
+    height, menuWidth, unit, borderRadius, borderWidth,
+    menuShadow, shadowIntensity, shadowBlur, animationEffect, animationDuration,
+  } = appearance;
   const sized = `${fontSize}${unit}`;
   const navHeight = `${height}${unit}`;
   const logoDot = logo.endsWith(".") ? "." : "";
   const logoBase = logoDot ? logo.slice(0, -1) : logo;
   const rootRef = useRef<HTMLDivElement>(null);
   const [dropdownLeft, setDropdownLeft] = useState<number | null>(null);
+
+  const shadowMap: Record<string, string> = {
+    None: "none",
+    Light: `0 2px ${shadowBlur * 0.4}px rgba(0,0,0,0.06)`,
+    Medium: `0 8px ${shadowBlur}px rgba(0,0,0,0.12)`,
+    Strong: `0 16px ${shadowBlur * 1.5}px rgba(0,0,0,0.18)`,
+  };
+  const menuShadowStyle = menuShadow ? shadowMap[shadowIntensity] ?? shadowMap.Medium : "none";
+  const animStyle = animationEffect === "None" ? "none" : `${animationEffect.toLowerCase()} ${animationDuration}ms ease`;
 
   const toggleMenu = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
     if (activeMenu === id) {
@@ -34,19 +48,21 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
   return (
     <div ref={rootRef} className="relative font-sans">
       <nav
-        className="border-b border-gray-200 flex items-center justify-between relative z-10"
+        className="flex items-center justify-between relative z-10"
         style={{
           background: navBg,
           height: navHeight,
           padding: `${appearance.paddingY}px ${appearance.padding}px`,
           margin: appearance.margin ? `${appearance.margin}px` : 0,
+          borderBottom: `${borderWidth}px solid ${borderColor}`,
+          fontFamily,
         }}
       >
         {(() => {
           const ctaItems = visibleItems.filter(i => i.isCta && i.type === "link");
           const linkItems = visibleItems.filter(i => !(i.isCta && i.type === "link"));
           const logoEl = (
-            <div className="font-extrabold text-xl text-gray-950 tracking-tighter shrink-0">
+            <div className="font-extrabold text-xl tracking-tighter shrink-0" style={{ color: textColor }}>
               {logoBase}
               {logoDot && <span style={{ color: brandColor }}>{logoDot}</span>}
             </div>
@@ -85,12 +101,19 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                     if (interactionMode === "preview") toggleMenu(e, item.id);
                     else onSelectItem?.(item.id);
                   }}
-                  className={`border-none rounded-md px-[14px] py-2 font-medium cursor-pointer flex items-center gap-1 transition-colors ${
-                    activeMenu === item.id
-                      ? "bg-indigo-50 text-gray-900"
-                      : "bg-transparent text-gray-900 hover:bg-gray-50"
-                  }`}
-                  style={{ fontSize: sized, color: linkColor, ...(selectedId === item.id ? { boxShadow: "0 0 0 2px #6366f1" } : {}) }}
+                  className="border-none cursor-pointer flex items-center gap-1 transition-colors"
+                  style={{
+                    fontSize: sized,
+                    fontWeight,
+                    lineHeight,
+                    borderRadius: `${borderRadius}px`,
+                    padding: "8px 14px",
+                    background: activeMenu === item.id ? activeBg : "transparent",
+                    color: linkColor,
+                    ...(selectedId === item.id ? { boxShadow: `0 0 0 2px ${brandColor}` } : {}),
+                  }}
+                  onMouseEnter={e => { if (activeMenu !== item.id) e.currentTarget.style.background = hoverBg; }}
+                  onMouseLeave={e => { if (activeMenu !== item.id) e.currentTarget.style.background = "transparent"; }}
                 >
                   {item.label}
                   {(item.type === "dropdown" || item.type === "mega") && (
@@ -132,13 +155,25 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         if (!dd || dropdownLeft === null) return null;
         return (
           <div
-            className="absolute bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
-            style={{ top: "calc(100% + 8px)", left: dropdownLeft }}
+            className="absolute overflow-hidden z-[100]"
+            style={{
+              top: "calc(100% + 8px)",
+              left: dropdownLeft,
+              minWidth: menuWidth,
+              background: navBg,
+              border: `${borderWidth}px solid ${borderColor}`,
+              borderRadius,
+              boxShadow: menuShadowStyle,
+              animation: animStyle,
+            }}
           >
             {dd.children?.map((child) => (
               <div
                 key={child.id}
-                className="px-4 py-2.5 text-sm text-gray-700 cursor-pointer border-b border-gray-100 last:border-none font-medium hover:bg-gray-50 transition-colors"
+                className="px-4 py-2.5 text-sm cursor-pointer font-medium transition-colors"
+                style={{ color: linkColor, borderBottom: `${borderWidth}px solid ${borderColor}` }}
+                onMouseEnter={e => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
               >
                 {child.label}
               </div>
@@ -152,7 +187,16 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
         const mega = visibleItems.find(i => i.id === activeMenu && i.type === "mega") as MegaNavItem | undefined;
         if (!mega) return null;
         return (
-          <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 shadow-[0_8px_30px_rgba(0,0,0,0.1)] z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto">
+          <div
+            className="absolute left-0 right-0 top-full z-[100] px-4 sm:px-[60px] py-7 flex flex-wrap gap-6 sm:gap-[60px] max-h-[70vh] overflow-y-auto"
+            style={{
+              background: navBg,
+              borderBottom: `${borderWidth}px solid ${borderColor}`,
+              boxShadow: menuShadowStyle,
+              animation: animStyle,
+              fontFamily,
+            }}
+          >
             {mega.columns?.map((col, ci) => (
               <div key={ci}>
                 {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) ? (
@@ -183,21 +227,21 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                   </div>
                 ) : (
                 <>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-1 flex items-center gap-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5" style={{ color: linkColor, opacity: 0.5 }}>
                   {col.icon && <span>{col.icon}</span>}
                   {col.heading}
                 </div>
                 {col.desc && (
-                  <div className="text-xs text-gray-500 mb-3 leading-snug">{col.desc}</div>
+                  <div className="text-xs mb-3 leading-snug" style={{ color: linkColor, opacity: 0.6 }}>{col.desc}</div>
                 )}
                 {col.links.map((link, li) => (
                   <div key={li} className="mb-2.5 cursor-pointer group">
-                    <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-500 transition-colors flex items-center gap-1.5">
+                    <div className="text-sm font-semibold transition-colors flex items-center gap-1.5" style={{ color: linkColor }}>
                       {link.icon && <span>{link.icon}</span>}
                       {link.label}
                     </div>
                     {link.desc && (
-                      <div className="text-xs text-gray-500 mt-0.5 group-hover:text-gray-600 transition-colors">
+                      <div className="text-xs mt-0.5 transition-colors" style={{ color: linkColor, opacity: 0.6 }}>
                         {link.desc}
                       </div>
                     )}

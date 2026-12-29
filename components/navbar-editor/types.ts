@@ -1,5 +1,3 @@
-import type * as React from "react";
-
 export type NavigationType = 'link' | 'dropdown' | 'mega';
 
 export interface BaseNavItem {
@@ -99,13 +97,33 @@ export type NavbarLayout = "logo-left-links-right" | "logo-left-links-centre" | 
 export interface AppearanceSettings {
   logo: string;
   brandColor: string;
+  fontFamily: string;
   fontSize: number;
+  fontWeight: string;
+  lineHeight: number;
+  bgColor: string;
+  textColor: string;
+  hoverBg: string;
+  activeBg: string;
+  borderColor: string;
   height: number;
+  menuWidth: number;
   unit: UnitType;
   padding: number;
   paddingY: number;
   margin: number;
   layout: NavbarLayout;
+  menuAlignment: string;
+  borderRadius: number;
+  borderWidth: number;
+  menuShadow: boolean;
+  shadowIntensity: string;
+  shadowBlur: number;
+  animationEffect: string;
+  animationDuration: number;
+  openOn: string;
+  openDelay: number;
+  closeBehaviour: string;
 }
 
 // Component Prop Interfaces
@@ -157,10 +175,11 @@ export interface InspectorPanelProps {
 
 export interface EditPanelProps {
   items: NavItem[];
-  setItems: React.Dispatch<React.SetStateAction<NavItem[]>>;
-  template: string;
   selectedId: string | null;
   onSelectItem: (id: string | null) => void;
+  onAddItem: (label: string) => void;
+  onRemoveItem: (id: string) => void;
+  onReorderItems: (dragId: string, targetId: string, position: "above" | "below") => void;
 }
 
 export interface CodePreviewSheetProps {
