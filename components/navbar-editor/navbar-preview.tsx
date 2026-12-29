@@ -70,8 +70,8 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance }: 
         if (!dd || dropdownLeft === null) return null;
         return (
           <div
-            className="absolute top-[calc(100%+8px)] bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
-            style={{ left: dropdownLeft }}
+            className="absolute bg-white border border-gray-200 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.12)] min-w-[200px] overflow-hidden z-[100]"
+            style={{ top: "calc(100% + 8px)", left: dropdownLeft }}
           >
             {dd.children?.map((child) => (
               <div
