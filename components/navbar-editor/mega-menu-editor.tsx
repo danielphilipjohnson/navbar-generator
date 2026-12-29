@@ -1,5 +1,5 @@
 import type * as React from "react";
-import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink, MegaMenuFeatured, MegaNavItem } from "./types";
+import type { MegaMenuEditorProps, MegaMenuColumn, MegaMenuLink, MegaMenuFeatured, MegaMenuGrid, MegaMenuGridItem, MegaNavItem } from "./types";
 import { InlineField } from "./inline-field";
 
 export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) {
@@ -53,6 +53,29 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
     const rest = { ...item } as Partial<MegaNavItem>;
     delete rest.featured;
     onUpdate(rest as MegaNavItem);
+  };
+
+  const setGrid = (grid: MegaMenuGrid) => onUpdate({ ...item, grid });
+  const addGrid = () => onUpdate({
+    ...item,
+    grid: { heading: "Products", items: [{ icon: "🚀", title: "New item", desc: "", href: "/" }] }
+  });
+  const removeGrid = () => {
+    const rest = { ...item } as Partial<MegaNavItem>;
+    delete rest.grid;
+    onUpdate(rest as MegaNavItem);
+  };
+  const updateGridItem = (gi: number, field: keyof MegaMenuGridItem, val: string) => {
+    const items = (item.grid?.items || []).map((g, i) => (i === gi ? { ...g, [field]: val } : g));
+    if (item.grid) setGrid({ ...item.grid, items });
+  };
+  const addGridItem = () => {
+    if (!item.grid) return;
+    setGrid({ ...item.grid, items: [...item.grid.items, { icon: "", title: "New item", desc: "", href: "/" }] });
+  };
+  const removeGridItem = (gi: number) => {
+    if (!item.grid) return;
+    setGrid({ ...item.grid, items: item.grid.items.filter((_, i) => i !== gi) });
   };
 
   return (
@@ -124,6 +147,54 @@ export function MegaMenuEditor({ item, onUpdate, onBack }: MegaMenuEditorProps) 
       >
         + Add Column
       </button>
+
+      {/* Icon grid */}
+      <div className="mt-4 border-t border-indigo-100 pt-3">
+        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+          Icon grid
+        </div>
+        {item.grid ? (
+          <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 pb-1">
+            <InlineField label="Grid heading" value={item.grid.heading || ""} onChange={v => setGrid({ heading: v, items: item.grid?.items || [] })} placeholder="e.g. Products (optional)" />
+            {(item.grid.items || []).map((g, gi) => (
+              <div key={gi} className="bg-white border border-indigo-50 rounded-lg p-2.5 mb-1.5 shadow-sm">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-wider">Item {gi + 1}</span>
+                  <button
+                    onClick={() => removeGridItem(gi)}
+                    className="bg-transparent border-none cursor-pointer text-red-300 text-[12px] hover:text-red-400 transition-colors"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <InlineField label="Icon" value={g.icon || ""} onChange={v => updateGridItem(gi, "icon", v)} placeholder="Emoji (optional)" />
+                <InlineField label="Title" value={g.title} onChange={v => updateGridItem(gi, "title", v)} placeholder="Item title" />
+                <InlineField label="Description" value={g.desc || ""} onChange={v => updateGridItem(gi, "desc", v)} placeholder="Short description (optional)" />
+                <InlineField label="URL" value={g.href || ""} onChange={v => updateGridItem(gi, "href", v)} placeholder="/path (optional)" />
+              </div>
+            ))}
+            <button
+              onClick={addGridItem}
+              className="w-full py-1.5 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-400 text-[12px] font-semibold cursor-pointer mt-1 hover:bg-white hover:border-indigo-300 transition-all"
+            >
+              + Add item
+            </button>
+            <button
+              onClick={removeGrid}
+              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2 pt-2"
+            >
+              ✕ Remove icon grid
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={addGrid}
+            className="w-full py-2 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-300 transition-all"
+          >
+            + Add icon grid
+          </button>
+        )}
+      </div>
 
       {/* Featured card */}
       <div className="mt-4 border-t border-indigo-100 pt-3">

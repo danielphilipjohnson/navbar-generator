@@ -63,6 +63,17 @@ const TEMPLATES: Templates = {
           ctaHref: "/demo",
           bg: "linear-gradient(135deg,#ec4899,#8b5cf6)",
         },
+        grid: {
+          heading: "Products",
+          items: [
+            { icon: "📝", title: "Form Builder", desc: "Forms with conditional logic", href: "/products/forms" },
+            { icon: "📱", title: "Apps", desc: "No-code mobile apps", href: "/products/apps" },
+            { icon: "🧮", title: "Tables", desc: "Collect and manage data", href: "/products/tables" },
+            { icon: "✍️", title: "Sign", desc: "E-signatures on any device", href: "/products/sign" },
+            { icon: "📄", title: "PDF Editor", desc: "Turn responses into PDFs", href: "/products/pdf" },
+            { icon: "📊", title: "Reports", desc: "Analyze submissions", href: "/products/reports" },
+          ],
+        },
       },
       {
         id: "3", label: "Solutions", href: "/solutions", type: "mega",
@@ -134,6 +145,10 @@ export type NavItem = {
     ctaLabel?: string;
     ctaHref?: string;
     bg?: string;
+  };
+  grid?: {
+    heading?: string;
+    items: { icon?: string; title: string; desc?: string; href?: string }[];
   };
 };`;
 };
@@ -262,6 +277,38 @@ function StructureNode({ item, depth = 0 }: StructureNodeProps) {
               <StructureNode key={child.id} item={{ ...child, type: "link" }} depth={depth + 1} />
             ))
           ) : null}
+          {'grid' in item && item.grid && item.grid.items.length > 0 && (
+            <div>
+              {item.grid.heading && (
+                <div style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  color: "#9ca3af",
+                  padding: "4px 10px",
+                  marginTop: 4,
+                }}>
+                  {item.grid.heading}
+                </div>
+              )}
+              {item.grid.items.map((g, gi) => (
+                <div key={gi} style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "5px 10px",
+                  fontSize: 13,
+                  color: "#6b7280",
+                  borderRadius: 5,
+                }}>
+                  <span>{g.icon || "🔹"}</span>
+                  <span style={{ flex: 1, fontWeight: 500, color: "#374151" }}>{g.title}</span>
+                  {g.desc && <span style={{ fontSize: 11, color: "#d1d5db" }}>{g.desc}</span>}
+                </div>
+              ))}
+            </div>
+          )}
           {'featured' in item && item.featured && (
             <div style={{
               display: "flex",
