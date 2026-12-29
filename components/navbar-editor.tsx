@@ -16,6 +16,7 @@ import { DropdownEditor } from "./navbar-editor/dropdown-editor";
 import { MegaMenuEditor } from "./navbar-editor/mega-menu-editor";
 import { CodePreviewSheet } from "./navbar-editor/code-preview-sheet";
 import { historyReducer, initHistory, createInitialState, actions, historyActions, selectSelectedItem, canUndo, canRedo } from "./navbar-editor/store";
+import { saveDraft, loadDraft } from "./navbar-editor/autosave";
 
 const TEMPLATES: Templates = {
   simple: {
@@ -1241,9 +1242,21 @@ function TemplatesPanel({ selectedTemplate, onSelect }: { selectedTemplate: stri
 }
 
 export default function NavbarEditor() {
-  const [history, dispatch] = useReducer(historyReducer, TEMPLATES.mega.items, (items) => initHistory(createInitialState(items)));
+  const [history, dispatch] = useReducer(historyReducer, undefined, () => {
+    const draft = loadDraft();
+    return initHistory(draft ?? createInitialState(TEMPLATES.mega.items));
+  });
   const state = history.present;
   const { items, appearance, selectedId, selectedTemplate, view, sidePanel, interactionMode, device } = state;
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(() => loadDraft() ? Date.now() : null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveDraft(state);
+      setLastSavedAt(Date.now());
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [state]);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [showCodeSheet, setShowCodeSheet] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1395,6 +1408,11 @@ export default function NavbarEditor() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {lastSavedAt && (
+            <span style={{ fontSize: 11, color: "#6b7280", marginRight: 4 }}>
+              Saved {new Date(lastSavedAt).toLocaleTimeString()}
+            </span>
+          )}
           <button
             onClick={() => dispatch(historyActions.undo())}
             disabled={!canUndo(history)}
