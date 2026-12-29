@@ -92,7 +92,30 @@ export interface Templates {
 
 export type UnitType = "px" | "rem" | "em" | "%";
 
-export type NavbarLayout = "logo-left-links-right" | "logo-left-links-centre" | "logo-centre-split" | "logo-left-links-left";
+export type NavbarLayout = "logo-left-links-right" | "logo-left-links-centre" | "logo-centre-split" | "logo-left-links-left" | "floating" | "stacked";
+
+export type MobileMenuPattern = "drawer" | "accordion" | "dropdown" | "fullscreen";
+
+export type StickyMode = "none" | "sticky" | "fixed" | "hide-on-scroll" | "transparent-solid";
+
+export type OverflowMode = "scroll" | "collapse" | "wrap";
+
+export interface ResponsiveOverride {
+  height?: number;
+  padding?: number;
+  paddingY?: number;
+  fontSize?: number;
+  layout?: NavbarLayout;
+  visible?: boolean;
+}
+
+export interface AccessibilitySettings {
+  reducedMotion: boolean;
+  focusRing: boolean;
+  focusRingColor: string;
+  ariaLabels: boolean;
+  skipLink: boolean;
+}
 
 export interface AppearanceSettings {
   logo: string;
@@ -124,6 +147,15 @@ export interface AppearanceSettings {
   openOn: string;
   openDelay: number;
   closeBehaviour: string;
+  mobileMenuPattern: MobileMenuPattern;
+  stickyMode: StickyMode;
+  transparentInitial: boolean;
+  overflowMode: OverflowMode;
+  megaGridColumns: number;
+  megaGridGap: number;
+  megaColumnWidth: number;
+  a11y: AccessibilitySettings;
+  responsiveOverrides: Record<"tablet" | "mobile", ResponsiveOverride>;
 }
 
 // Component Prop Interfaces

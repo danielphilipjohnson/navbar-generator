@@ -10,6 +10,28 @@ export interface DesignTokens {
   zIndex: Record<string, string>;
 }
 
+export type ThemeMode = "light" | "dark";
+
+export interface CustomFont {
+  name: string;
+  stylesheetUrl?: string;
+  weights?: string[];
+}
+
+export interface TokenSet {
+  light: DesignTokens;
+  dark: DesignTokens;
+}
+
+export interface ThemeDefinition {
+  name: string;
+  version: number;
+  createdAt: number;
+  tokens: TokenSet;
+  fonts: CustomFont[];
+  mappings: SemanticMappings;
+}
+
 export type ThemeFormat = "tailwind-v4" | "tailwind-v3" | "css-vars" | "tokens-json";
 
 export interface ThemeInput {
@@ -95,7 +117,7 @@ export const tokensJsonImporter: ThemeImporter = {
           const key = [...path, kebab(k)].join("-");
           const value = String((v as { value: unknown }).value);
           if (path[0] === "color") tokens.colors[key.replace(/^color-/, "")] = value;
-          else if (path[0] === "fontFamily") tokens.fontFamily[key] = [value];
+          else if (path[0] === "fontFamily") tokens.fontFamily[key] = value.split(",").map(s => s.trim().replace(/^["']|["']$/g, ""));
           else if (path[0] === "fontSize") tokens.fontSize[key] = value;
           else if (path[0] === "fontWeight") tokens.fontWeight[key] = value;
           else if (path[0] === "spacing") tokens.spacing[key] = value;
@@ -113,7 +135,76 @@ export const tokensJsonImporter: ThemeImporter = {
   },
 };
 
-export const themeImporters: ThemeImporter[] = [tailwindV4Importer, cssVarsImporter, tokensJsonImporter];
+/**
+ * Tailwind v3 config parser — safely handles declarative JS/TS config objects
+ * without executing arbitrary code. Extracts theme.extend / theme tokens via
+ * regex-based structural parsing (no eval, no Function constructor).
+ */
+export const tailwindV3Importer: ThemeImporter = {
+  format: "tailwind-v3",
+  supports: input => input.format === "tailwind-v3",
+  parse: async input => {
+    const tokens = emptyTokens();
+    const content = input.content;
+
+    const extractObject = (key: string): string | null => {
+      const re = new RegExp(`${key}\\s*:\\s*\\{`, "g");
+      const m = re.exec(content);
+      if (!m) return null;
+      let depth = 1;
+      let i = m.index + m[0].length;
+      while (i < content.length && depth > 0) {
+        if (content[i] === "{") depth++;
+        else if (content[i] === "}") depth--;
+        i++;
+      }
+      return content.slice(m.index + m[0].length, i - 1);
+    };
+
+    const extractEntries = (objStr: string): [string, string][] => {
+      const entries: [string, string][] = [];
+      const re = /["']?([\w-]+)["']?\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^,]+?)(?:,|\n|$)/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(objStr)) !== null) {
+        let v = m[2].trim();
+        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+        entries.push([m[1], v]);
+      }
+      return entries;
+    };
+
+    const themeObj = extractObject("theme") || extractObject("extend") || "";
+    if (!themeObj) return tokens;
+
+    const colorsObj = extractObject("colors");
+    if (colorsObj) for (const [k, v] of extractEntries(colorsObj)) tokens.colors[k] = v;
+
+    const fontFamilyObj = extractObject("fontFamily");
+    if (fontFamilyObj) for (const [k, v] of extractEntries(fontFamilyObj)) tokens.fontFamily[k] = v.split(",").map(s => s.trim().replace(/^["']|["']$/g, ""));
+
+    const fontSizeObj = extractObject("fontSize");
+    if (fontSizeObj) for (const [k, v] of extractEntries(fontSizeObj)) tokens.fontSize[k] = v;
+
+    const fontWeightObj = extractObject("fontWeight");
+    if (fontWeightObj) for (const [k, v] of extractEntries(fontWeightObj)) tokens.fontWeight[k] = v;
+
+    const spacingObj = extractObject("spacing");
+    if (spacingObj) for (const [k, v] of extractEntries(spacingObj)) tokens.spacing[k] = v;
+
+    const radiusObj = extractObject("borderRadius");
+    if (radiusObj) for (const [k, v] of extractEntries(radiusObj)) tokens.borderRadius[k] = v;
+
+    const shadowObj = extractObject("boxShadow");
+    if (shadowObj) for (const [k, v] of extractEntries(shadowObj)) tokens.shadows[k] = v;
+
+    const bpObj = extractObject("screens");
+    if (bpObj) for (const [k, v] of extractEntries(bpObj)) tokens.breakpoints[k] = v;
+
+    return tokens;
+  },
+};
+
+export const themeImporters: ThemeImporter[] = [tailwindV4Importer, tailwindV3Importer, cssVarsImporter, tokensJsonImporter];
 
 export async function parseTheme(input: ThemeInput): Promise<DesignTokens> {
   const importer = themeImporters.find(i => i.supports(input));
@@ -125,9 +216,16 @@ export type SemanticSlot =
   | "navbarBackground"
   | "linkColor"
   | "linkHover"
+  | "linkActive"
   | "ctaBackground"
   | "ctaText"
-  | "menuSurface";
+  | "menuSurface"
+  | "borderColor"
+  | "fontFamily"
+  | "fontSize"
+  | "fontWeight"
+  | "borderRadius"
+  | "menuShadow";
 
 export type TokenValue =
   | { kind: "inherit" }
@@ -136,13 +234,20 @@ export type TokenValue =
 
 export type SemanticMappings = Record<SemanticSlot, TokenValue>;
 
-export const SEMANTIC_SLOTS: { slot: SemanticSlot; label: string }[] = [
-  { slot: "navbarBackground", label: "Navbar background" },
-  { slot: "linkColor", label: "Link colour" },
-  { slot: "linkHover", label: "Link hover" },
-  { slot: "ctaBackground", label: "CTA background" },
-  { slot: "ctaText", label: "CTA text" },
-  { slot: "menuSurface", label: "Menu surface" },
+export const SEMANTIC_SLOTS: { slot: SemanticSlot; label: string; group: string }[] = [
+  { slot: "navbarBackground", label: "Navbar background", group: "Surface" },
+  { slot: "menuSurface", label: "Menu surface", group: "Surface" },
+  { slot: "linkColor", label: "Link colour", group: "Foreground" },
+  { slot: "linkHover", label: "Link hover", group: "Interaction" },
+  { slot: "linkActive", label: "Link active", group: "Interaction" },
+  { slot: "ctaBackground", label: "CTA background", group: "Button" },
+  { slot: "ctaText", label: "CTA text", group: "Button" },
+  { slot: "borderColor", label: "Border colour", group: "Borders" },
+  { slot: "borderRadius", label: "Border radius", group: "Borders" },
+  { slot: "menuShadow", label: "Menu shadow", group: "Effects" },
+  { slot: "fontFamily", label: "Font family", group: "Typography" },
+  { slot: "fontSize", label: "Font size", group: "Typography" },
+  { slot: "fontWeight", label: "Font weight", group: "Typography" },
 ];
 
 /** Example import shown in the token mapper until a real theme is imported. */
@@ -168,9 +273,16 @@ export const DEFAULT_MAPPINGS: SemanticMappings = {
   navbarBackground: { kind: "token", token: "surface" },
   linkColor: { kind: "token", token: "brand-secondary" },
   linkHover: { kind: "token", token: "brand-primary" },
+  linkActive: { kind: "token", token: "brand-primary" },
   ctaBackground: { kind: "token", token: "brand-primary" },
   ctaText: { kind: "token", token: "surface" },
   menuSurface: { kind: "token", token: "surface" },
+  borderColor: { kind: "inherit" },
+  fontFamily: { kind: "token", token: "sans" },
+  fontSize: { kind: "token", token: "base" },
+  fontWeight: { kind: "token", token: "medium" },
+  borderRadius: { kind: "token", token: "md" },
+  menuShadow: { kind: "token", token: "menu" },
 };
 
 /** Resolve a mapped value to a concrete CSS colour for previews. */
@@ -178,6 +290,20 @@ export function resolveTokenValue(v: TokenValue, tokens: DesignTokens): string |
   if (v.kind === "custom") return v.value;
   if (v.kind === "token") return tokens.colors[v.token];
   return undefined;
+}
+
+/** Resolve a token reference against the appropriate token category. */
+export function resolveToken(slot: SemanticSlot, v: TokenValue, tokens: DesignTokens): string | undefined {
+  if (v.kind === "custom") return v.value;
+  if (v.kind !== "token") return undefined;
+  switch (slot) {
+    case "fontFamily": return tokens.fontFamily[v.token]?.join(", ");
+    case "fontSize": return tokens.fontSize[v.token];
+    case "fontWeight": return tokens.fontWeight[v.token];
+    case "borderRadius": return tokens.borderRadius[v.token];
+    case "menuShadow": return tokens.shadows[v.token];
+    default: return tokens.colors[v.token];
+  }
 }
 
 /** Tailwind class for a mapped colour slot, referencing the original token name. */

@@ -14,7 +14,7 @@ import { useMediaQuery } from "./navbar-editor/use-media-query";
 import { DesignSettingsPanel } from "./navbar-editor/design-settings-panel";
 import { InspectorPanel } from "./navbar-editor/inspector-panel";
 import { TemplatesPanel } from "./navbar-editor/templates-panel";
-import { EXAMPLE_TOKENS, DEFAULT_MAPPINGS, type DesignTokens, type SemanticMappings, type TokenValue } from "@/lib/design-tokens";
+import type { TokenValue } from "@/lib/design-tokens";
 
 export default function NavbarEditor() {
   const [history, dispatch] = useReducer(historyReducer, undefined, () => {
@@ -80,8 +80,7 @@ export default function NavbarEditor() {
   const changeItemType = (id: string, newType: string) => {
     dispatch(actions.changeItemType(id, newType));
   };
-  const [tokens] = useState<DesignTokens>(EXAMPLE_TOKENS);
-  const [mappings, setMappings] = useState<SemanticMappings>(DEFAULT_MAPPINGS);
+  const { tokens, mappings } = state;
   const [colorSettings, setColorSettings] = useState<Record<string, TokenValue>>({});
 
   const setAppearanceField = <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) =>
@@ -407,7 +406,13 @@ export default function NavbarEditor() {
                 onApplyTheme={(theme) => dispatch(actions.setAppearance({ ...appearance, ...theme }))}
                 tokens={tokens}
                 mappings={mappings}
-                onMappingChange={(slot, value) => setMappings(prev => ({ ...prev, [slot]: value }))}
+                onMappingChange={(slot, value) => dispatch(actions.setMapping(slot, value))}
+                onSetTokens={(t) => dispatch(actions.setTokens(t))}
+                themeMode={state.themeMode}
+                onThemeModeChange={(m) => dispatch(actions.setThemeMode(m))}
+                customFonts={state.customFonts}
+                onAddFont={(f) => dispatch(actions.addCustomFont(f))}
+                onRemoveFont={(n) => dispatch(actions.removeCustomFont(n))}
                 colorSettings={colorSettings}
                 onColorSettingChange={(label, value) => setColorSettings(prev => ({ ...prev, [label]: value }))}
               />
@@ -558,6 +563,26 @@ export default function NavbarEditor() {
                   }}>🧩</div>
                   <div style={{ fontWeight: 600, color: "#9ca3af" }}>Page content area</div>
                   <div style={{ color: "#d1d5db", fontSize: 12 }}>Click nav items above to preview menus</div>
+                </div>
+                {/* Page-context hero sections */}
+                <div id="main-content" style={{ padding: isMobile ? "24px 16px" : "48px 60px", display: "flex", flexDirection: "column", gap: 32 }}>
+                  <div style={{ borderRadius: 16, padding: isMobile ? "32px 20px" : "56px 48px", background: "linear-gradient(135deg, #6366f1, #8b5cf6)", color: "#fff" }}>
+                    <div style={{ fontSize: isMobile ? 24 : 36, fontWeight: 800, lineHeight: 1.15, maxWidth: 560 }}>Build faster with a smarter navigation system</div>
+                    <div style={{ fontSize: 14, opacity: 0.85, marginTop: 12, maxWidth: 480 }}>Design, preview and export production-ready navbars in minutes.</div>
+                    <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+                      <span style={{ background: "#fff", color: "#6366f1", fontWeight: 700, fontSize: 13, borderRadius: 8, padding: "10px 20px" }}>Get started</span>
+                      <span style={{ border: "1px solid rgba(255,255,255,0.5)", color: "#fff", fontWeight: 600, fontSize: 13, borderRadius: 8, padding: "10px 20px" }}>Live demo</span>
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: 16 }}>
+                    {[["⚡", "Fast setup", "Import your design tokens and start editing immediately."], ["🎨", "On-brand", "Every colour and font follows your design system."], ["📦", "Export ready", "Copy production code with token references preserved."]].map(([icon, title, desc]) => (
+                      <div key={title} style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 20, background: "#fff" }}>
+                        <div style={{ fontSize: 24, marginBottom: 8 }}>{icon}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: "#1a1a2e", marginBottom: 4 }}>{title}</div>
+                        <div style={{ fontSize: 12, color: "#6b7280", lineHeight: 1.5 }}>{desc}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : (
