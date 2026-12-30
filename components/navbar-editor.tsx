@@ -234,6 +234,8 @@ export default function NavbarEditor() {
         setContextMenu(null);
         setPaletteOpen(false);
         setFullscreen(false);
+        setHamburgerOpen(false);
+        setMobileNavOpen(false);
         if (!typing && (state.selectedId || state.selectedIds.length > 0)) dispatch(actions.selectItem(null));
         return;
       }
@@ -285,6 +287,16 @@ export default function NavbarEditor() {
     dispatch(actions.setAppearanceField(key, value));
 
   const isMobile = useMediaQuery("(max-width: 860px)");
+
+  useEffect(() => {
+    if (!isMobile || !mobileNavOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMobile, mobileNavOpen]);
+
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const resizingSidebar = useRef(false);
   const resizingInspector = useRef(false);
@@ -436,6 +448,7 @@ export default function NavbarEditor() {
   ];
 
   const visibleStructureItems = filterItemsByQuery(items, searchQuery);
+  const activeSideTab = SIDE_TABS.find(tab => tab.id === sidePanel) ?? SIDE_TABS[0];
 
   return (
     <ToastContext.Provider value={pushToast}>
@@ -466,33 +479,42 @@ export default function NavbarEditor() {
               <button
                 onClick={() => setHamburgerOpen(o => !o)}
                 aria-label="Open menu"
-                style={{ background: "#2d2d4e", border: "none", borderRadius: 6, color: "#fff", width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                aria-expanded={hamburgerOpen}
+                aria-controls="mobile-panel-menu"
+                style={{ background: "#2d2d4e", border: "none", borderRadius: 8, color: "#fff", width: 44, height: 44, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
               >
-                <Menu size={15} />
+                <Menu size={18} />
               </button>
               {hamburgerOpen && (
-                <div style={{ position: "absolute", top: 38, left: 0, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, boxShadow: "0 8px 30px rgba(0,0,0,0.15)", zIndex: 80, minWidth: 150, padding: 6 }}>
-                  {SIDE_TABS.slice(0, 2).map(({ id, label, icon: Icon }) => (
+                <div
+                  id="mobile-panel-menu"
+                  role="group"
+                  aria-label="Editor panels"
+                  style={{ position: "absolute", top: 44, left: 0, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, boxShadow: "0 8px 30px rgba(0,0,0,0.15)", zIndex: 80, width: "min(280px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 80px)", overflowY: "auto", padding: 8 }}
+                >
+                  {SIDE_TABS.map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       onClick={() => { dispatch(actions.setSidePanel(id)); setMobileNavOpen(true); setHamburgerOpen(false); }}
+                      aria-current={sidePanel === id ? "page" : undefined}
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: 8,
+                        gap: 10,
                         width: "100%",
+                        minHeight: 44,
                         textAlign: "left",
                         background: sidePanel === id ? "#f5f3ff" : "transparent",
                         border: "none",
-                        borderRadius: 6,
-                        padding: "8px 10px",
-                        fontSize: 13,
+                        borderRadius: 8,
+                        padding: "10px 12px",
+                        fontSize: 14,
                         fontWeight: 600,
-                        color: "#1a1a2e",
+                        color: sidePanel === id ? "#6366f1" : "#1a1a2e",
                         cursor: "pointer",
                       }}
                     >
-                      <Icon size={13} /> {label}
+                      <Icon size={16} /> {label}
                     </button>
                   ))}
                 </div>
@@ -662,90 +684,114 @@ export default function NavbarEditor() {
       <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", overflow: isMobile ? "visible" : "hidden", position: "relative" }}>
         {/* Backdrop for the mobile nav drawer */}
         {isMobile && mobileNavOpen && (
-          <div
+          <button
+            type="button"
+            aria-label="Close panel backdrop"
             onClick={() => setMobileNavOpen(false)}
-            style={{ position: "fixed", inset: 0, background: "rgba(15,15,30,0.4)", zIndex: 55 }}
+            style={{ position: "fixed", inset: 0, background: "rgba(15,15,30,0.4)", border: "none", padding: 0, cursor: "default", zIndex: 55 }}
           />
         )}
 
         {/* Left Sidebar — in-flow on desktop, overlay drawer on mobile */}
-        <div style={{
-          position: "relative",
-          width: isMobile ? "100%" : sidebarWidth,
-          maxHeight: isMobile ? "50vh" : "none",
-          background: "#fff",
-          borderRight: isMobile ? "none" : "1px solid #e5e7eb",
-          borderBottom: isMobile ? "1px solid #e5e7eb" : "none",
-          display: isMobile && !mobileNavOpen ? "none" : "flex",
-          flexDirection: "column",
-          flexShrink: 0,
-          boxSizing: "border-box",
-          ...(isMobile && mobileNavOpen ? {
-            position: "fixed",
-            top: 0,
-            left: 0,
-            bottom: 0,
-            width: "min(320px, 85vw)",
-            maxHeight: "none",
-            zIndex: 60,
-            boxShadow: "8px 0 30px rgba(0,0,0,0.18)",
-          } : {}),
-        }}>
+        <div
+          role={isMobile && mobileNavOpen ? "dialog" : undefined}
+          aria-modal={isMobile && mobileNavOpen ? true : undefined}
+          aria-label={isMobile && mobileNavOpen ? `${activeSideTab.label} panel` : undefined}
+          style={{
+            position: "relative",
+            width: isMobile ? "100%" : sidebarWidth,
+            maxHeight: isMobile ? "50vh" : "none",
+            background: "#fff",
+            borderRight: isMobile ? "none" : "1px solid #e5e7eb",
+            borderBottom: isMobile ? "1px solid #e5e7eb" : "none",
+            display: isMobile && !mobileNavOpen ? "none" : "flex",
+            flexDirection: "column",
+            flexShrink: 0,
+            boxSizing: "border-box",
+            ...(isMobile && mobileNavOpen ? {
+              position: "fixed",
+              top: 0,
+              left: 0,
+              bottom: 0,
+              width: "min(420px, 100vw)",
+              height: "100dvh",
+              minHeight: 0,
+              maxHeight: "100dvh",
+              overflow: "hidden",
+              zIndex: 60,
+              boxShadow: "12px 0 40px rgba(0,0,0,0.22)",
+            } : {}),
+          }}>
           {isMobile && mobileNavOpen && (
-            <button
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close panel"
-              style={{
-                alignSelf: "flex-end",
-                margin: "10px 10px 0 0",
-                background: "#f4f4f8",
-                border: "none",
-                borderRadius: 6,
-                width: 28,
-                height: 28,
-                cursor: "pointer",
-                color: "#6b7280",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <X size={13} />
-            </button>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "calc(8px + env(safe-area-inset-top)) 12px 8px", borderBottom: "1px solid #e5e7eb", flexShrink: 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#1a1a2e" }}>{activeSideTab.label}</span>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close panel"
+                style={{
+                  width: 44,
+                  height: 44,
+                  flexShrink: 0,
+                  background: "#f4f4f8",
+                  border: "none",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  color: "#374151",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
           )}
           {/* Sidebar Tabs */}
-          <div style={{
-            display: "flex",
-            borderBottom: "1px solid #e5e7eb",
-          }}>
+          <div
+            role="navigation"
+            aria-label="Panel sections"
+            style={{
+              display: "flex",
+              flexShrink: 0,
+              background: "#fff",
+              borderBottom: "1px solid #e5e7eb",
+            }}>
             {SIDE_TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => dispatch(actions.setSidePanel(id))}
+                aria-current={sidePanel === id ? "page" : undefined}
                 style={{
-                  flex: 1,
+                  flex: "1 1 0",
+                  minWidth: 0,
+                  minHeight: isMobile ? 58 : undefined,
                   background: sidePanel === id ? "#f5f3ff" : "transparent",
                   border: "none",
                   borderBottom: sidePanel === id ? "2px solid #6366f1" : "2px solid transparent",
-                  padding: "10px 0",
-                  fontSize: 11,
+                  padding: isMobile ? "9px 4px" : "10px 0",
+                  fontSize: isMobile ? 10 : 11,
+                  lineHeight: 1.2,
                   fontWeight: 700,
                   color: sidePanel === id ? "#6366f1" : "#9ca3af",
                   cursor: "pointer",
                   textTransform: "uppercase",
                   letterSpacing: "0.04em",
+                  whiteSpace: "nowrap",
                   display: "flex",
+                  flexDirection: isMobile ? "column" : "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 4,
+                  gap: isMobile ? 5 : 4,
                 }}
               >
-                <Icon size={12} /> {label}
+                <Icon size={isMobile ? 16 : 12} /> <span>{label}</span>
               </button>
             ))}
           </div>
 
-          <div style={{ padding: 16, flex: 1, overflowY: "auto" }}>
+          <div style={{ padding: isMobile ? "16px 16px calc(16px + env(safe-area-inset-bottom))" : 16, flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }}>
             {sidePanel === "edit" ? (
               <>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>

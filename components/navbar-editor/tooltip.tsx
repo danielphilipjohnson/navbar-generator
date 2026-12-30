@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useMediaQuery } from "./use-media-query";
 
 export function Tooltip({
   label,
@@ -10,16 +11,17 @@ export function Tooltip({
   side?: "top" | "bottom";
 }) {
   const [open, setOpen] = useState(false);
+  const isTouch = useMediaQuery("(hover: none)");
   return (
     <span
       style={{ position: "relative", display: "inline-flex", alignItems: "center" }}
-      onMouseEnter={() => setOpen(true)}
+      onMouseEnter={() => { if (!isTouch) setOpen(true); }}
       onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
+      onFocus={() => { if (!isTouch) setOpen(true); }}
       onBlur={() => setOpen(false)}
     >
       {children}
-      {open && (
+      {open && !isTouch && (
         <span
           role="tooltip"
           style={{
