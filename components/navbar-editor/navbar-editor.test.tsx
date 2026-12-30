@@ -158,6 +158,14 @@ describe("NavbarEditor interaction", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
+  it("renders promo content as a Featured content column with no right-side card section", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(document.getElementById("nav-row-2")!);
+    expect(screen.queryByText("Featured card (right side)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Structure Map"));
+    expect(screen.getByText("Adaptive content")).toBeInTheDocument();
+  });
+
   it("shows grid layout controls in the mega menu editor and edits them", () => {
     render(<NavbarEditor />);
     fireEvent.click(document.getElementById("nav-row-2")!);

@@ -15,7 +15,6 @@ const mega = (): MegaNavItem => ({
     { heading: "Resources", links: [{ label: "Docs", href: "/docs" }] },
   ],
   grid: { heading: "Products", items: [{ title: "Apps", href: "/apps" }] },
-  featured: { title: "Featured" },
 });
 
 const dropdown = (): DropdownNavItem => ({
@@ -118,10 +117,6 @@ describe("duplicateSub", () => {
     expect(item.grid!.items).toHaveLength(2);
     expect(result.select).toEqual({ kind: "grid-item", gridIndex: 1 });
   });
-
-  it("cannot duplicate the featured card", () => {
-    expect(duplicateSub(mega(), { kind: "featured" })).toBeNull();
-  });
 });
 
 describe("deleteSub", () => {
@@ -141,11 +136,6 @@ describe("deleteSub", () => {
   it("deletes a dropdown child", () => {
     const result = deleteSub(dropdown(), { kind: "child", childId: "c1" })!;
     expect((result.item as DropdownNavItem).children.map(c => c.id)).toEqual(["c2"]);
-  });
-
-  it("deletes the featured card", () => {
-    const result = deleteSub(mega(), { kind: "featured" })!;
-    expect((result.item as MegaNavItem).featured).toBeUndefined();
   });
 
   it("returns null for out-of-range targets", () => {
@@ -194,14 +184,6 @@ describe("copySub + pasteSub", () => {
     expect((result.item as MegaNavItem).grid!.items).toHaveLength(2);
   });
 
-  it("pastes a featured card", () => {
-    const data = copySub(mega(), { kind: "featured" })!;
-    const target = mega();
-    delete target.featured;
-    const result = pasteSub(target, null, data)!;
-    expect((result.item as MegaNavItem).featured?.title).toBe("Featured");
-  });
-
   it("rejects mismatched item types", () => {
     const columnData = copySub(mega(), { kind: "column", columnIndex: 0 })!;
     expect(pasteSub(dropdown(), null, columnData)).toBeNull();
@@ -240,7 +222,6 @@ describe("subLabel", () => {
     expect(subLabel(item, { kind: "column", columnIndex: 1 })).toBe("Resources");
     expect(subLabel(item, { kind: "link", columnIndex: 0, linkIndex: 1 })).toBe("Product B");
     expect(subLabel(item, { kind: "grid-item", gridIndex: 0 })).toBe("Apps");
-    expect(subLabel(item, { kind: "featured" })).toBe("Featured card");
     expect(subLabel(dropdown(), { kind: "child", childId: "c2" })).toBe("Guides");
   });
 });
@@ -258,7 +239,6 @@ describe("search", () => {
     expect(itemMatchesQuery(items[1], "by product")).toBe(true);
     expect(itemMatchesQuery(items[1], "docs")).toBe(true);
     expect(itemMatchesQuery(items[1], "apps")).toBe(true);
-    expect(itemMatchesQuery(items[1], "featured")).toBe(true);
     expect(itemMatchesQuery(items[2], "blog")).toBe(true);
   });
 

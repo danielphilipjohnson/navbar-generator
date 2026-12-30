@@ -69,7 +69,6 @@ export interface MegaMenuGrid {
 export interface MegaNavItem extends BaseNavItem {
   type: 'mega';
   columns: MegaMenuColumn[];
-  featured?: MegaMenuFeatured;
   grid?: MegaMenuGrid;
 }
 
@@ -79,8 +78,7 @@ export type SubSelection =
   | { kind: "column"; columnIndex: number }
   | { kind: "link"; columnIndex: number; linkIndex: number }
   | { kind: "child"; childId: string }
-  | { kind: "grid-item"; gridIndex: number }
-  | { kind: "featured" };
+  | { kind: "grid-item"; gridIndex: number };
 
 export interface SelectOptions {
   additive?: boolean;

@@ -313,8 +313,6 @@ export function subSelectionEquals(a: SubSelection | null | undefined, b: SubSel
       return a.childId === (b as typeof a).childId;
     case "grid-item":
       return a.gridIndex === (b as typeof a).gridIndex;
-    case "featured":
-      return true;
   }
 }
 
@@ -338,11 +336,6 @@ export function selectBreadcrumbs(state: ProjectState): Breadcrumb[] {
     return crumbs;
   }
   if (item.type !== "mega") return [];
-  if (sub.kind === "featured") {
-    if (!item.featured) return [];
-    crumbs.push({ label: item.featured.title || "Featured card", itemId: item.id, sub });
-    return crumbs;
-  }
   if (sub.kind === "grid-item") {
     const g = item.grid?.items[sub.gridIndex];
     if (!g) return [];

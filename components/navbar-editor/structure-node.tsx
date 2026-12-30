@@ -305,33 +305,6 @@ export function StructureNode({ item, depth = 0, selectedId, selectedIds, select
               })}
             </div>
           )}
-
-          {mega?.featured && (
-            <div
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSubSelected({ kind: "featured" })}
-              onClick={() => select({ kind: "featured" })}
-              onContextMenu={ctx({ kind: "featured" })}
-              onKeyDown={e => handleKey(e, () => select({ kind: "featured" }))}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "5px 10px",
-                fontSize: 13,
-                color: isSubSelected({ kind: "featured" }) ? "#6366f1" : "#6366f1",
-                fontWeight: 600,
-                borderRadius: 5,
-                cursor: "pointer",
-                background: isSubSelected({ kind: "featured" }) ? "#eef2ff" : "transparent",
-                boxShadow: isSubSelected({ kind: "featured" }) ? "0 0 0 1px #6366f1" : "none",
-              }}
-            >
-              <Star size={12} style={{ flexShrink: 0 }} />
-              <span>Featured: {mega.featured.title}</span>
-            </div>
-          )}
         </div>
       )}
     </div>

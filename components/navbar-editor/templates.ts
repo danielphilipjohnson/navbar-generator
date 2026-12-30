@@ -38,15 +38,8 @@ export const TEMPLATES: Templates = {
         columns: [
           { heading: "By Product", desc: "Explore the platform", icon: "📦", links: [{ label: "Product A", href: "/products/a", desc: "Core platform", icon: "🚀" }, { label: "Product B", href: "/products/b", desc: "Advanced suite", icon: "🧩" }] },
           { heading: "Resources", desc: "Guides and comparisons", icon: "🗂️", links: [{ label: "Compare Plans", href: "/compare", desc: "See all features", icon: "⚖️" }, { label: "Docs", href: "/docs", desc: "Technical guides", icon: "📚" }] },
+          { heading: "Featured", type: "feature", links: [], feature: { badge: "New!", title: "Adaptive content", desc: "Explore the possibilities of adaptive content for yourself", ctaLabel: "Visit our demo site", ctaHref: "/demo", bg: "linear-gradient(135deg,#ec4899,#8b5cf6)" } },
         ],
-        featured: {
-          badge: "New!",
-          title: "Adaptive content",
-          desc: "Explore the possibilities of adaptive content for yourself",
-          ctaLabel: "Visit our demo site",
-          ctaHref: "/demo",
-          bg: "linear-gradient(135deg,#ec4899,#8b5cf6)",
-        },
         grid: {
           heading: "Products",
           items: [

@@ -348,13 +348,13 @@ export default function NavbarEditor() {
     if (!item) return [];
     const sub = contextMenu.sub;
     const label = subLabel(item, sub);
-    const kindLabel = !sub ? "item" : sub.kind === "column" ? "column" : sub.kind === "grid-item" ? "grid item" : sub.kind === "featured" ? "featured card" : "link";
+    const kindLabel = !sub ? "item" : sub.kind === "column" ? "column" : sub.kind === "grid-item" ? "grid item" : "link";
     const pasteEnabled = sub === null
       ? !!clipboard && (clipboard.kind === "item" || canPasteAt(item, null, clipboard))
       : canPasteAt(item, sub, clipboard);
     return [
       { label: `Edit “${label}”`, icon: Pencil, run: () => handleSelectItem(item.id, sub) },
-      { label: `Duplicate ${kindLabel}`, icon: Layers2, hint: "Ctrl+D", disabled: sub?.kind === "featured", run: () => runDuplicate(item.id, sub) },
+      { label: `Duplicate ${kindLabel}`, icon: Layers2, hint: "Ctrl+D", run: () => runDuplicate(item.id, sub) },
       { label: `Copy ${kindLabel}`, icon: Copy, hint: "Ctrl+C", run: () => runCopy(item.id, sub) },
       { label: "Paste", icon: ClipboardPaste, hint: "Ctrl+V", disabled: !pasteEnabled, run: () => runPaste(item.id, sub) },
       { label: `Delete ${kindLabel}`, icon: Trash2, hint: "Del", danger: true, run: () => runDelete(item.id, sub) },

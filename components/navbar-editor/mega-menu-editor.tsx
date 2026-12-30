@@ -25,7 +25,6 @@ function subKey(s: SubSelection): string {
     case "column": return `column:${s.columnIndex}`;
     case "link": return `link:${s.columnIndex}:${s.linkIndex}`;
     case "grid-item": return `grid:${s.gridIndex}`;
-    case "featured": return "featured";
     case "child": return `child:${s.childId}`;
   }
 }
@@ -40,7 +39,6 @@ export function MegaMenuEditor({ item, onUpdate, onBack, selectedSub, onSelectSu
   const columns = item.columns || [];
   const [collapsedCols, setCollapsedCols] = useState<Record<number, boolean>>({});
   const [gridOpen, setGridOpen] = useState(true);
-  const [featuredOpen, setFeaturedOpen] = useState(true);
   const [layoutOpen, setLayoutOpen] = useState(true);
   const [showColPicker, setShowColPicker] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -54,7 +52,6 @@ export function MegaMenuEditor({ item, onUpdate, onBack, selectedSub, onSelectSu
         setCollapsedCols(prev => (prev[ci] ? { ...prev, [ci]: false } : prev));
       }
       if (selectedSub.kind === "grid-item") setGridOpen(true);
-      if (selectedSub.kind === "featured") setFeaturedOpen(true);
     }
   }
 
@@ -142,19 +139,6 @@ export function MegaMenuEditor({ item, onUpdate, onBack, selectedSub, onSelectSu
   const setColFeature = (ci: number, field: keyof MegaMenuFeatured, val: string) => {
     const updated = columns.map((c, i) => i === ci ? { ...c, feature: { ...c.feature, [field]: val } as MegaMenuFeatured } : c);
     onUpdate({ ...item, columns: updated });
-  };
-
-  const setFeatured = (field: keyof MegaMenuFeatured, val: string) => {
-    onUpdate({ ...item, featured: { ...item.featured, [field]: val } as MegaMenuFeatured });
-  };
-  const addFeatured = () => onUpdate({
-    ...item,
-    featured: { badge: "New!", image: "", title: "Featured", desc: "", ctaLabel: "Learn more", ctaHref: "/", bg: "linear-gradient(135deg,#6366f1,#8b5cf6)" }
-  });
-  const removeFeatured = () => {
-    const rest = { ...item } as Partial<MegaNavItem>;
-    delete rest.featured;
-    onUpdate(rest as MegaNavItem);
   };
 
   const setGrid = (grid: MegaMenuGrid) => onUpdate({ ...item, grid });
@@ -451,44 +435,6 @@ export function MegaMenuEditor({ item, onUpdate, onBack, selectedSub, onSelectSu
         ))}
       </div>
 
-      {/* Featured card */}
-      <div className="mt-4 border-t border-indigo-100 pt-3">
-        <button
-          onClick={() => setFeaturedOpen(o => !o)}
-          className="w-full flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 bg-transparent border-none cursor-pointer text-left hover:text-gray-600 transition-colors"
-        >
-          {featuredOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Featured card (right side)
-        </button>
-        {featuredOpen && (item.featured ? (
-          <div
-            data-sub-key="featured"
-            onClick={() => onSelectSub?.({ kind: "featured" })}
-            className="bg-indigo-50/50 border rounded-xl p-3 pb-1 cursor-pointer transition-colors"
-            style={isSub({ kind: "featured" }) ? { borderColor: "#6366f1", boxShadow: "0 0 0 1px #6366f1" } : { borderColor: "#e0e7ff" }}
-          >
-            <InlineField label="Badge" value={item.featured.badge || ""} onChange={v => setFeatured("badge", v)} placeholder="e.g. New!" />
-            <InlineField label="Image URL" value={item.featured.image || ""} onChange={v => setFeatured("image", v)} placeholder="https://… (optional)" />
-            <InlineField label="Title" value={item.featured.title} onChange={v => setFeatured("title", v)} placeholder="Card title" />
-            <InlineField label="Description" value={item.featured.desc || ""} onChange={v => setFeatured("desc", v)} placeholder="Card description (optional)" />
-            <InlineField label="Button label" value={item.featured.ctaLabel || ""} onChange={v => setFeatured("ctaLabel", v)} placeholder="e.g. Learn more" />
-            <InlineField label="Button URL" value={item.featured.ctaHref || ""} onChange={v => setFeatured("ctaHref", v)} placeholder="/path" />
-            <InlineField label="Background" value={item.featured.bg || ""} onChange={v => setFeatured("bg", v)} placeholder="CSS color or gradient" />
-            <button
-              onClick={e => { e.stopPropagation(); removeFeatured(); }}
-              className="bg-transparent border-none cursor-pointer text-red-300 text-xs font-semibold hover:text-red-400 transition-colors pb-2 flex items-center gap-1"
-            >
-              <X size={11} /> Remove featured card
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={addFeatured}
-            className="w-full py-2 border border-dashed border-indigo-200 rounded-lg bg-transparent text-indigo-500 text-sm font-semibold cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-300 transition-all"
-          >
-            + Add featured card
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
