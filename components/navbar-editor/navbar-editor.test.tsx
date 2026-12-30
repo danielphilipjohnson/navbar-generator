@@ -166,6 +166,39 @@ describe("NavbarEditor interaction", () => {
     expect(screen.getByText("Adaptive content")).toBeInTheDocument();
   });
 
+  it("selecting a theme preset changes the navbar colours", () => {
+    render(<NavbarEditor />);
+    const nav = screen.getByLabelText("Main navigation");
+    const before = nav.style.background;
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    fireEvent.click(screen.getByText("E-commerce"));
+    expect(nav.style.background).not.toBe(before);
+    expect(nav.style.background).toBe("rgb(255, 247, 237)");
+  });
+
+  it("imports pasted theme tokens and edits the imported colour palette", async () => {
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    fireEvent.change(screen.getByPlaceholderText(/@theme/), { target: { value: "@theme { --color-primary: #355e3b; --color-accent: #c28e5c; }" } });
+    fireEvent.click(screen.getByText("Import tokens"));
+    expect(await screen.findByLabelText("Edit colour primary")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Edit colour primary"), { target: { value: "#123456" } });
+    expect(screen.getByText("#123456")).toBeInTheDocument();
+  });
+
+  it("imports a theme from an uploaded file", async () => {
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    const file = new File(["@theme { --color-brand: #123456; }"], "theme.css", { type: "text/css" });
+    const input = document.querySelector('input[accept^=".css"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByLabelText("Edit colour brand")).toBeInTheDocument();
+    expect(screen.getByText("#123456")).toBeInTheDocument();
+  });
+
   it("shows grid layout controls in the mega menu editor and edits them", () => {
     render(<NavbarEditor />);
     fireEvent.click(document.getElementById("nav-row-2")!);

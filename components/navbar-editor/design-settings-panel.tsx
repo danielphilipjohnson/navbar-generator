@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Sun, Moon, Link2, X, Check, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { useRef, useState } from "react";
+import { Sun, Moon, Link2, X, Check, ChevronLeft, ChevronRight, RotateCcw, Upload } from "lucide-react";
 import type { AppearanceSettings } from "./types";
 import type { DesignTokens, SemanticMappings, SemanticSlot, TokenValue, ThemeFormat } from "@/lib/design-tokens";
 import { resolveTokenValue, resolveToken, SEMANTIC_SLOTS, parseTheme } from "@/lib/design-tokens";
@@ -43,6 +43,7 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
   const [newFontName, setNewFontName] = useState("");
   const [newFontUrl, setNewFontUrl] = useState("");
   const toast = useToast();
+  const themeFileRef = useRef<HTMLInputElement>(null);
 
   const handleImport = async () => {
     setImportError(null);
@@ -54,6 +55,27 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
       setImportError(e instanceof Error ? e.message : "Failed to parse theme");
     }
   };
+
+  const handleFileUpload = async (file: File) => {
+    setImportError(null);
+    const text = await file.text();
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const detected: ThemeFormat = ext === "json" ? "tokens-json" : ["js", "ts", "mjs", "cjs"].includes(ext) ? "tailwind-v3" : "tailwind-v4";
+    setImportFormat(detected);
+    setImportText(text);
+    try {
+      const parsed = await parseTheme({ format: detected, content: text });
+      onSetTokens(parsed);
+      toast(`Imported ${Object.keys(parsed.colors).length} colour tokens from ${file.name}`, "success");
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : `Failed to parse ${file.name}`);
+    }
+  };
+
+  const updateColorToken = (name: string, value: string) => {
+    onSetTokens({ ...tokens, colors: { ...tokens.colors, [name]: value } });
+  };
+  const safeHex = (v: string) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v : "#000000");
   const allIds = ["themes", ...DESIGN_CATEGORIES.map(c => c.id), "accessibility", "customcss"];
   const sections = GROUP_ORDER.map(group => ({ group, items: allIds.filter(id => CATEGORY_META[id].group === group) }));
   const active = DESIGN_CATEGORIES.find(c => c.id === openId);
@@ -210,7 +232,40 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         </label>
       ))}
 
-      <div style={{ fontSize: 12, color: "#9ca3af", margin: "12px 0 6px" }}>Paste your configuration</div>
+      <input
+        ref={themeFileRef}
+        type="file"
+        accept=".css,.json,.js,.ts,.mjs,.cjs,text/plain"
+        style={{ display: "none" }}
+        onChange={e => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) handleFileUpload(file);
+        }}
+      />
+      <button
+        onClick={() => themeFileRef.current?.click()}
+        style={{
+          width: "100%",
+          marginTop: 10,
+          padding: "14px 12px",
+          border: "1px dashed #c7c2f5",
+          borderRadius: 10,
+          background: "#fafaff",
+          cursor: "pointer",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 4,
+          color: "#6366f1",
+        }}
+      >
+        <Upload size={16} />
+        <span style={{ fontSize: 12, fontWeight: 700, color: "#1a1a2e" }}>Import theme file</span>
+        <span style={{ fontSize: 11, color: "#9ca3af" }}>app.css, globals.css, theme.css, tokens.json</span>
+      </button>
+
+      <div style={{ fontSize: 12, color: "#9ca3af", margin: "12px 0 6px" }}>…or paste your configuration</div>
       <textarea
         value={importText}
         onChange={e => setImportText(e.target.value)}
@@ -360,11 +415,22 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
           </span>
         </div>
 
-        <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 6 }}>Imported colour palette</div>
+        <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 6 }}>Imported colour palette — click a swatch to edit it</div>
         <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
           {Object.entries(tokens.colors).map(([name, hex]) => (
             <div key={name} style={{ width: 56 }}>
-              <div style={{ height: 34, borderRadius: 8, background: hex, border: "1px solid #e5e7eb" }} />
+              <label
+                title={`Edit ${name}`}
+                style={{ display: "block", position: "relative", height: 34, borderRadius: 8, background: hex, border: "1px solid #e5e7eb", cursor: "pointer", overflow: "hidden" }}
+              >
+                <input
+                  type="color"
+                  value={safeHex(hex)}
+                  onChange={e => updateColorToken(name, e.target.value)}
+                  aria-label={`Edit colour ${name}`}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", border: "none", padding: 0 }}
+                />
+              </label>
               <div style={{ fontSize: 10, fontWeight: 600, color: "#374151", marginTop: 4 }}>{name}</div>
               <div style={{ fontSize: 9, color: "#9ca3af", fontFamily: "monospace" }}>{hex}</div>
             </div>
