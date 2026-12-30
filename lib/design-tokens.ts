@@ -59,13 +59,21 @@ const emptyTokens = (): DesignTokens => ({
 
 const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
+/** Normalize copy-pasted CSS: em/en dashes to `--`, curly quotes to straight. */
+export function normalizeCssContent(content: string): string {
+  return content
+    .replace(/([{;\n\r\s])[—–]{1,2}(?=[a-zA-Z])/g, "$1--")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'");
+}
+
 /** Tailwind v4 `@theme { --color-brand-primary: #2563eb; ... }` */
 export const tailwindV4Importer: ThemeImporter = {
   format: "tailwind-v4",
   supports: input => input.format === "tailwind-v4",
   parse: async input => {
     const tokens = emptyTokens();
-    const body = input.content.replace(/@theme\s*\{?/g, "").replace(/\}/g, "");
+    const body = normalizeCssContent(input.content).replace(/@theme\s*\{?/g, "").replace(/\}/g, "");
     const re = /--([a-z0-9-]+)\s*:\s*([^;]+);/gi;
     let m: RegExpExecArray | null;
     while ((m = re.exec(body)) !== null) {
@@ -73,9 +81,10 @@ export const tailwindV4Importer: ThemeImporter = {
       const key = rawKey.toLowerCase();
       const value = rawVal.trim();
       if (key.startsWith("color-")) tokens.colors[key.slice(6)] = value;
+      else if (key.startsWith("font-weight-")) tokens.fontWeight[key.slice(12)] = value;
       else if (key.startsWith("font-")) tokens.fontFamily[key.slice(5)] = value.split(",").map(s => s.trim().replace(/^["']|["']$/g, ""));
       else if (key.startsWith("text-")) tokens.fontSize[key.slice(5)] = value;
-      else if (key.startsWith("font-weight-")) tokens.fontWeight[key.slice(12)] = value;
+      else if (key === "spacing") tokens.spacing["base"] = value;
       else if (key.startsWith("spacing-")) tokens.spacing[key.slice(8)] = value;
       else if (key.startsWith("radius-")) tokens.borderRadius[key.slice(7)] = value;
       else if (key.startsWith("shadow-")) tokens.shadows[key.slice(7)] = value;
@@ -94,7 +103,7 @@ export const cssVarsImporter: ThemeImporter = {
     const tokens = emptyTokens();
     const re = /--([a-z0-9-]+)\s*:\s*([^;]+);/gi;
     let m: RegExpExecArray | null;
-    while ((m = re.exec(input.content)) !== null) {
+    while ((m = re.exec(normalizeCssContent(input.content))) !== null) {
       const key = m[1].toLowerCase();
       const value = m[2].trim();
       if (key.startsWith("color-")) tokens.colors[key.slice(6)] = value;
