@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import NavbarEditor from "../navbar-editor";
+import { EXPECTED_FULL_TAILWIND_V4_TOKENS, FULL_TAILWIND_V4_THEME } from "@/lib/__fixtures__/tailwind-v4-theme";
 
 describe("NavbarEditor interaction", () => {
   beforeEach(() => {
@@ -197,6 +198,35 @@ describe("NavbarEditor interaction", () => {
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByLabelText("Edit colour brand")).toBeInTheDocument();
     expect(screen.getByText("#123456")).toBeInTheDocument();
+  });
+
+  it("imports every expected value from the full theme file and pasted CSS", async () => {
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    const expectColours = async () => {
+      for (const [name, value] of Object.entries(EXPECTED_FULL_TAILWIND_V4_TOKENS.colors)) {
+        expect(await screen.findByLabelText(`Edit colour ${name}`)).toHaveValue(value);
+      }
+      expect(screen.getByText("13 colour tokens loaded")).toBeInTheDocument();
+    };
+    const file = new File([FULL_TAILWIND_V4_THEME], "theme.css", { type: "text/css" });
+    const input = document.querySelector('input[accept^=".css"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByText("Imported 13 colour tokens from theme.css", { exact: true })).toBeInTheDocument();
+    await expectColours();
+    const textarea = screen.getByPlaceholderText(/@theme/);
+    expect(textarea).toHaveValue(FULL_TAILWIND_V4_THEME);
+    fireEvent.change(textarea, { target: { value: "" } });
+    fireEvent.change(textarea, { target: { value: FULL_TAILWIND_V4_THEME } });
+    fireEvent.click(screen.getByText("Import tokens"));
+    expect(await screen.findByText("Imported 13 colour tokens", { exact: true })).toBeInTheDocument();
+    await expectColours();
+    fireEvent.click(screen.getByLabelText("Back"));
+    fireEvent.click(screen.getByText("Typography"));
+    for (const [name, value] of Object.entries(EXPECTED_FULL_TAILWIND_V4_TOKENS.fontSize)) {
+      expect(screen.getByLabelText(`Size ${name}`)).toHaveValue(value);
+    }
   });
 
   it("shows a type scale in typography populated from the tailwind v4 import", async () => {
