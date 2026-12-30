@@ -1,10 +1,33 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import NavbarEditor from "../navbar-editor";
+
+const defaultMatchMedia = window.matchMedia;
+
+const useMobileViewport = () => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: (query: string) => ({
+      matches: query === "(max-width: 860px)" || query === "(hover: none)",
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+};
 
 describe("NavbarEditor interaction", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", { writable: true, value: defaultMatchMedia });
+    document.body.style.overflow = "";
   });
 
   it("renders the top bar with brand and export button", () => {
@@ -49,6 +72,49 @@ describe("NavbarEditor interaction", () => {
     render(<NavbarEditor />);
     fireEvent.click(screen.getByText("Templates"));
     expect(screen.getByText("Navigation templates")).toBeInTheDocument();
+  });
+
+  it("exposes every panel and fits the tabs in the mobile drawer", () => {
+    useMobileViewport();
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByLabelText("Open menu"));
+    const menu = screen.getByRole("group", { name: "Editor panels" });
+    for (const label of ["Items", "Settings", "Templates", "Projects"]) {
+      expect(within(menu).getByText(label)).toBeInTheDocument();
+    }
+    fireEvent.click(within(menu).getByText("Templates"));
+    const dialog = screen.getByRole("dialog", { name: "Templates panel" });
+    expect(within(dialog).getByText("Navigation templates")).toBeInTheDocument();
+    const tabs = within(dialog).getByRole("navigation", { name: "Panel sections" });
+    for (const label of ["Items", "Settings", "Templates", "Projects"]) {
+      expect(within(tabs).getByText(label).closest("button")).toHaveStyle({ minWidth: "0", flexDirection: "column" });
+    }
+    expect(document.body.style.overflow).toBe("hidden");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("closes the mobile drawer with its close button and backdrop", () => {
+    useMobileViewport();
+    render(<NavbarEditor />);
+    const openPanel = (label: string) => {
+      fireEvent.click(screen.getByLabelText("Open menu"));
+      fireEvent.click(within(screen.getByRole("group", { name: "Editor panels" })).getByText(label));
+    };
+    openPanel("Settings");
+    const dialog = screen.getByRole("dialog", { name: "Settings panel" });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText("Theme Presets").closest("button")).toHaveStyle({ minHeight: "44px" });
+    fireEvent.focus(within(dialog).getByText("Reset all"));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Close panel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+    openPanel("Items");
+    fireEvent.click(screen.getByLabelText("Close panel backdrop"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
   });
 
   it("opens the command palette with Ctrl+K and closes with Escape", () => {

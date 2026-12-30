@@ -12,6 +12,7 @@ import { Tooltip } from "./tooltip";
 import { useToast } from "./toast";
 import { defaultAppearance } from "./store";
 import { saveTheme, listThemes, deleteTheme } from "@/lib/theme-store";
+import { useMediaQuery } from "./use-media-query";
 
 function CategoryIcon({ id, size = 14, color = "#6b7280" }: { id: string; size?: number; color?: string }) {
   const Icon = CATEGORY_META[id].icon;
@@ -45,6 +46,7 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
   const [newFontUrl, setNewFontUrl] = useState("");
   const toast = useToast();
   const themeFileRef = useRef<HTMLInputElement>(null);
+  const isMobile = useMediaQuery("(max-width: 860px)");
 
   const handleImport = async () => {
     setImportError(null);
@@ -599,16 +601,16 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
             display: "flex",
             alignItems: "center",
             gap: 8,
-            padding: "12px 16px",
+            padding: isMobile ? "8px 12px" : "12px 16px",
             borderBottom: "1px solid #f3f4f6",
           }}>
             <button
               onClick={() => setOpenId(null)}
               aria-label="Back"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
+                width: isMobile ? 44 : 32,
+                height: isMobile ? 44 : 32,
+                borderRadius: isMobile ? 10 : 8,
                 background: "#f4f4f8",
                 border: "none",
                 cursor: "pointer",
@@ -618,9 +620,9 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 justifyContent: "center",
               }}
             >
-              <ChevronLeft size={15} />
+              <ChevronLeft size={isMobile ? 18 : 15} />
             </button>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a2e", display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: isMobile ? 14 : 13, fontWeight: 700, color: "#1a1a2e", display: "flex", alignItems: "center", gap: 6 }}>
               <CategoryIcon id={openId} color="#6366f1" /> {CATEGORY_META[openId].label}
             </span>
           </div>
@@ -630,8 +632,8 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
         </div>
       )}
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <div style={{ fontSize: isMobile ? 12 : 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           Design Settings
         </div>
         <Tooltip label="Reset all appearance settings to defaults">
@@ -642,22 +644,22 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 toast("Appearance reset to defaults", "success");
               }
             }}
-            style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "1px solid #e5e7eb", borderRadius: 6, padding: "3px 8px", fontSize: 11, fontWeight: 600, color: "#6b7280", cursor: "pointer" }}
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, minHeight: isMobile ? 44 : undefined, background: "none", border: "1px solid #e5e7eb", borderRadius: isMobile ? 8 : 6, padding: isMobile ? "8px 10px" : "3px 8px", fontSize: isMobile ? 12 : 11, fontWeight: 600, color: "#6b7280", cursor: "pointer" }}
           >
-            <RotateCcw size={11} /> Reset all
+            <RotateCcw size={isMobile ? 14 : 11} /> Reset all
           </button>
         </Tooltip>
       </div>
 
       {sections.map(section => (
-        <div key={section.group} style={{ marginBottom: 14 }}>
+        <div key={section.group} style={{ marginBottom: isMobile ? 18 : 14 }}>
           <div style={{
-            fontSize: 10,
+            fontSize: isMobile ? 11 : 10,
             fontWeight: 700,
             color: "#9ca3af",
             textTransform: "uppercase",
             letterSpacing: "0.08em",
-            marginBottom: 4,
+            marginBottom: isMobile ? 6 : 4,
             paddingLeft: 10,
           }}>
             {section.group}
@@ -670,24 +672,25 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
+                  gap: isMobile ? 10 : 8,
                   width: "100%",
-                  padding: "7px 10px",
-                  borderRadius: 7,
+                  minHeight: isMobile ? 44 : undefined,
+                  padding: isMobile ? "9px 10px" : "7px 10px",
+                  borderRadius: isMobile ? 9 : 7,
                   cursor: "pointer",
                   border: "none",
                   background: "transparent",
                   color: "#374151",
-                  fontSize: 13,
+                  fontSize: isMobile ? 14 : 13,
                   fontWeight: 600,
                   textAlign: "left",
                 }}
                 onMouseEnter={e => { e.currentTarget.style.background = "#f9fafb" }}
                 onMouseLeave={e => { e.currentTarget.style.background = "transparent" }}
               >
-                <CategoryIcon id={id} />
+                <CategoryIcon id={id} size={isMobile ? 16 : 14} />
                 <span style={{ flex: 1 }}>{CATEGORY_META[id].label}</span>
-                <ChevronRight size={13} color="#c4b5fd" style={{ flexShrink: 0 }} />
+                <ChevronRight size={isMobile ? 16 : 13} color="#c4b5fd" style={{ flexShrink: 0 }} />
               </button>
             ))}
           </div>
