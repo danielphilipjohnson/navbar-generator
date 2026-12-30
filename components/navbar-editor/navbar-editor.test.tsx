@@ -199,6 +199,23 @@ describe("NavbarEditor interaction", () => {
     expect(screen.getByText("#123456")).toBeInTheDocument();
   });
 
+  it("shows a type scale in typography populated from the tailwind v4 import", async () => {
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    fireEvent.change(screen.getByPlaceholderText(/@theme/), { target: { value: "@theme { --text-xs: 0.75rem; --text-base: 1rem; --color-primary: #355e3b; }" } });
+    fireEvent.click(screen.getByText("Import tokens"));
+    await screen.findByLabelText("Edit colour primary");
+    fireEvent.click(screen.getByLabelText("Back"));
+    fireEvent.click(screen.getByText("Typography"));
+    expect(screen.getByText("Type scale")).toBeInTheDocument();
+    expect(screen.getByText("text-xs")).toBeInTheDocument();
+    expect(screen.getByText("text-base")).toBeInTheDocument();
+    expect(screen.getByLabelText("Size xs")).toHaveValue("0.75rem");
+    fireEvent.change(screen.getByLabelText("Size xs"), { target: { value: "0.8rem" } });
+    expect(screen.getByLabelText("Size xs")).toHaveValue("0.8rem");
+  });
+
   it("shows grid layout controls in the mega menu editor and edits them", () => {
     render(<NavbarEditor />);
     fireEvent.click(document.getElementById("nav-row-2")!);

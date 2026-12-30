@@ -7,6 +7,7 @@ import { THEME_PRESETS, DESIGN_CATEGORIES, CATEGORY_META, GROUP_ORDER, inputStyl
 import { LayoutSelector } from "./layout-selector";
 import { SpacingBox } from "./spacing-box";
 import { TokenField } from "./token-field";
+import { TypeScaleEditor } from "./type-scale-editor";
 import { Tooltip } from "./tooltip";
 import { useToast } from "./toast";
 import { defaultAppearance } from "./store";
@@ -544,6 +545,7 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
           renderField(field)
         )
       )}
+      {openId === "typography" && <TypeScaleEditor tokens={tokens} onSetTokens={onSetTokens} />}
     </>
   ) : openId === "accessibility" ? (
     <>
