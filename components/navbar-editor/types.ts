@@ -221,6 +221,8 @@ export interface MegaMenuEditorProps {
   onBack?: () => void;
   selectedSub?: SubSelection | null;
   onSelectSub?: (sub: SubSelection | null) => void;
+  appearance?: AppearanceSettings;
+  onAppearanceField?: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
 }
 
 export interface InspectorPanelProps {
@@ -233,6 +235,8 @@ export interface InspectorPanelProps {
   onClose: () => void;
   onSelect: (id: string | null, sub?: SubSelection | null) => void;
   onToggleCollapse?: () => void;
+  appearance?: AppearanceSettings;
+  onAppearanceField?: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
 }
 
 export interface EditPanelProps {

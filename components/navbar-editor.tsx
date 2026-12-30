@@ -1207,6 +1207,8 @@ export default function NavbarEditor() {
                   onClose={() => dispatch(actions.selectItem(null))}
                   onSelect={handleSelectItem}
                   onToggleCollapse={!isMobile ? () => setInspectorCollapsed(true) : undefined}
+                  appearance={appearance}
+                  onAppearanceField={setAppearanceField}
                 />
               )}
             </div>

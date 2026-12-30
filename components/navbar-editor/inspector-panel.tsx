@@ -7,7 +7,7 @@ import { Tooltip } from "./tooltip";
 import { inputStyle } from "./settings-config";
 import { typeColor } from "./edit-panel";
 
-export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDelete, onClose, onSelect, onToggleCollapse }: InspectorPanelProps) {
+export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDelete, onClose, onSelect, onToggleCollapse, appearance, onAppearanceField }: InspectorPanelProps) {
   const handleSelectSub = (s: SubSelection | null) => onSelect(item.id, s);
 
   return (
@@ -179,7 +179,7 @@ export function InspectorPanel({ item, sub, crumbs, onUpdate, onChangeType, onDe
       )}
       {item.type === "mega" && (
         <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: 4 }}>
-          <MegaMenuEditor item={item} onUpdate={onUpdate} selectedSub={sub} onSelectSub={handleSelectSub} />
+          <MegaMenuEditor item={item} onUpdate={onUpdate} selectedSub={sub} onSelectSub={handleSelectSub} appearance={appearance} onAppearanceField={onAppearanceField} />
         </div>
       )}
 

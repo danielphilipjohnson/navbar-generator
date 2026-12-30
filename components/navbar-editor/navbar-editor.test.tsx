@@ -157,4 +157,17 @@ describe("NavbarEditor interaction", () => {
     fireEvent.mouseLeave(undoBtn);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
+
+  it("shows grid layout controls in the mega menu editor and edits them", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(document.getElementById("nav-row-2")!);
+    expect(screen.getByText("Grid layout")).toBeInTheDocument();
+    const colsInput = screen.getByLabelText("Grid columns");
+    expect(colsInput).toHaveValue(3);
+    fireEvent.change(colsInput, { target: { value: "5" } });
+    expect(screen.getByLabelText("Grid columns")).toHaveValue(5);
+    expect(screen.getByLabelText("Reset Grid columns to default")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Reset Grid columns to default"));
+    expect(screen.getByLabelText("Grid columns")).toHaveValue(3);
+  });
 });
