@@ -180,7 +180,6 @@ describe("selectBreadcrumbs", () => {
       { heading: "Resources", links: [{ label: "Docs", href: "/docs" }] },
     ],
     grid: { items: [{ title: "Apps" }] },
-    featured: { title: "Highlight" },
   });
 
   it("returns empty when nothing is selected", () => {
@@ -209,11 +208,9 @@ describe("selectBreadcrumbs", () => {
     expect(crumbs[2].sub).toEqual({ kind: "link", columnIndex: 0, linkIndex: 0 });
   });
 
-  it("builds crumbs for grid items and featured cards", () => {
+  it("builds crumbs for grid items", () => {
     const grid = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "grid-item", gridIndex: 0 } as const };
     expect(selectBreadcrumbs(grid).map(c => c.label)).toEqual(["Products", "Apps"]);
-    const featured = { ...makeState([megaItem()]), selectedId: "m1", selectedSub: { kind: "featured" } as const };
-    expect(selectBreadcrumbs(featured).map(c => c.label)).toEqual(["Products", "Highlight"]);
   });
 
   it("builds crumbs for dropdown children", () => {
@@ -233,13 +230,12 @@ describe("selectBreadcrumbs", () => {
 describe("subSelectionEquals", () => {
   it("compares sub-selections by value", () => {
     expect(subSelectionEquals(null, null)).toBe(true);
-    expect(subSelectionEquals(null, { kind: "featured" })).toBe(false);
+    expect(subSelectionEquals(null, { kind: "column", columnIndex: 0 })).toBe(false);
     expect(subSelectionEquals({ kind: "column", columnIndex: 0 }, { kind: "column", columnIndex: 0 })).toBe(true);
     expect(subSelectionEquals({ kind: "column", columnIndex: 0 }, { kind: "column", columnIndex: 1 })).toBe(false);
     expect(subSelectionEquals({ kind: "link", columnIndex: 0, linkIndex: 1 }, { kind: "link", columnIndex: 0, linkIndex: 1 })).toBe(true);
     expect(subSelectionEquals({ kind: "link", columnIndex: 0, linkIndex: 1 }, { kind: "column", columnIndex: 0 })).toBe(false);
     expect(subSelectionEquals({ kind: "child", childId: "a" }, { kind: "child", childId: "b" })).toBe(false);
-    expect(subSelectionEquals({ kind: "featured" }, { kind: "featured" })).toBe(true);
   });
 });
 

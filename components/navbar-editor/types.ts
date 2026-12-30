@@ -69,7 +69,6 @@ export interface MegaMenuGrid {
 export interface MegaNavItem extends BaseNavItem {
   type: 'mega';
   columns: MegaMenuColumn[];
-  featured?: MegaMenuFeatured;
   grid?: MegaMenuGrid;
 }
 
@@ -79,8 +78,7 @@ export type SubSelection =
   | { kind: "column"; columnIndex: number }
   | { kind: "link"; columnIndex: number; linkIndex: number }
   | { kind: "child"; childId: string }
-  | { kind: "grid-item"; gridIndex: number }
-  | { kind: "featured" };
+  | { kind: "grid-item"; gridIndex: number };
 
 export interface SelectOptions {
   additive?: boolean;
@@ -221,6 +219,8 @@ export interface MegaMenuEditorProps {
   onBack?: () => void;
   selectedSub?: SubSelection | null;
   onSelectSub?: (sub: SubSelection | null) => void;
+  appearance?: AppearanceSettings;
+  onAppearanceField?: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
 }
 
 export interface InspectorPanelProps {
@@ -233,6 +233,8 @@ export interface InspectorPanelProps {
   onClose: () => void;
   onSelect: (id: string | null, sub?: SubSelection | null) => void;
   onToggleCollapse?: () => void;
+  appearance?: AppearanceSettings;
+  onAppearanceField?: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void;
 }
 
 export interface EditPanelProps {

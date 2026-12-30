@@ -375,15 +375,15 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
               <div key={ci} style={{ width: megaColumnWidth, flexShrink: 0, ...subRing(isSub(mega.id, { kind: "column", columnIndex: ci })) }} onContextMenu={ctx(mega.id, { kind: "column", columnIndex: ci })}>
                 {((col.type === "feature" || col.type === "editorial" || col.type === "product") && col.feature) ? (
                   <div
-                    className="rounded-2xl p-4 flex flex-col text-white overflow-hidden"
+                    className="rounded-2xl p-5 flex flex-col text-white overflow-hidden"
                     onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "column", columnIndex: ci }); } }}
                     style={{ background: col.feature.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)", ...(editMode ? { cursor: "pointer" } : {}) }}
                   >
-                    {col.feature.badge && <span className="self-start bg-white/90 text-gray-900 text-[10px] font-bold rounded-full px-2 py-0.5 mb-2">{col.feature.badge}</span>}
-                    {col.feature.image && <div className="w-full h-20 rounded-lg mb-2 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${col.feature.image})` }} />}
-                    <div className="text-sm font-bold leading-snug mb-0.5">{col.feature.title}</div>
-                    {col.feature.desc && <div className="text-[11px] text-white/80 mb-2 leading-snug">{col.feature.desc}</div>}
-                    {col.feature.ctaLabel && <span className="mt-auto inline-flex items-center gap-1 bg-white text-gray-900 text-xs font-semibold rounded-lg px-3 py-1.5 self-start cursor-pointer">{col.feature.ctaLabel} →</span>}
+                    {col.feature.badge && <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">{col.feature.badge}</span>}
+                    {col.feature.image && <div className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${col.feature.image})` }} />}
+                    <div className="text-lg font-bold leading-snug mb-1">{col.feature.title}</div>
+                    {col.feature.desc && <div className="text-sm text-white/80 mb-4 leading-snug">{col.feature.desc}</div>}
+                    {col.feature.ctaLabel && <span className="mt-auto inline-flex items-center justify-center gap-1 bg-white text-gray-900 text-sm font-semibold rounded-lg px-4 py-2 self-start cursor-pointer">{col.feature.ctaLabel} →</span>}
                   </div>
                 ) : (
                   <>
@@ -434,20 +434,6 @@ export function NavbarPreview({ items, activeMenu, setActiveMenu, appearance, se
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-            {mega.featured && (
-              <div
-                className="shrink-0 rounded-2xl p-5 flex flex-col text-white overflow-hidden"
-                onClick={e => { if (editMode) { e.stopPropagation(); onSelectItem?.(mega.id, { kind: "featured" }); } }}
-                onContextMenu={ctx(mega.id, { kind: "featured" })}
-                style={{ width: 280, background: mega.featured.bg || "linear-gradient(135deg,#6366f1,#8b5cf6)", ...(editMode ? { cursor: "pointer" } : {}), ...subRing(isSub(mega.id, { kind: "featured" })) }}
-              >
-                {mega.featured.badge && <span className="self-start bg-white/90 text-gray-900 text-[11px] font-bold rounded-full px-2.5 py-1 mb-3">{mega.featured.badge}</span>}
-                {mega.featured.image && <div className="w-16 h-16 rounded-full mb-3 bg-white/20 bg-cover bg-center" style={{ backgroundImage: `url(${mega.featured.image})` }} />}
-                <div className="text-lg font-bold leading-snug mb-1">{mega.featured.title}</div>
-                {mega.featured.desc && <div className="text-sm text-white/80 mb-4 leading-snug">{mega.featured.desc}</div>}
-                {mega.featured.ctaLabel && <span className="mt-auto inline-flex items-center justify-center gap-1 bg-white text-gray-900 text-sm font-semibold rounded-lg px-4 py-2 self-start cursor-pointer">{mega.featured.ctaLabel} →</span>}
               </div>
             )}
           </div>

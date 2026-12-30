@@ -90,15 +90,6 @@ export type NavItem = {
       bg?: string;
     };
   }[];
-  featured?: {
-    badge?: string;
-    image?: string;
-    title: string;
-    desc?: string;
-    ctaLabel?: string;
-    ctaHref?: string;
-    bg?: string;
-  };
   grid?: {
     heading?: string;
     items: { icon?: string; title: string; desc?: string; href?: string }[];

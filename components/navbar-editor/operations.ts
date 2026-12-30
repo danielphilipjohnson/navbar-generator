@@ -1,23 +1,20 @@
 import type {
   NavItem,
-  MegaNavItem,
   DropdownNavItem,
   MegaMenuColumn,
   MegaMenuLink,
   MegaMenuGridItem,
-  MegaMenuFeatured,
   DropdownChild,
   SubSelection,
 } from "./types";
 
 export interface ClipboardData {
-  kind: "item" | "column" | "link" | "child" | "grid-item" | "featured";
+  kind: "item" | "column" | "link" | "child" | "grid-item";
   item?: NavItem;
   column?: MegaMenuColumn;
   link?: MegaMenuLink;
   child?: DropdownChild;
   gridItem?: MegaMenuGridItem;
-  featured?: MegaMenuFeatured;
 }
 
 let idCounter = 0;
@@ -78,8 +75,6 @@ export function subLabel(item: NavItem, sub: SubSelection | null): string {
       if (item.type !== "mega") return item.label;
       return item.grid?.items[sub.gridIndex]?.title ?? "Grid item";
     }
-    case "featured":
-      return "Featured card";
   }
 }
 
@@ -142,11 +137,6 @@ export function deleteSub(item: NavItem, sub: SubSelection): { item: NavItem; se
     if (!item.grid.items[sub.gridIndex]) return null;
     return { item: { ...item, grid: { ...item.grid, items: item.grid.items.filter((_, i) => i !== sub.gridIndex) } }, select: null };
   }
-  if (sub.kind === "featured" && item.type === "mega" && item.featured) {
-    const rest = { ...item } as Partial<MegaNavItem>;
-    delete rest.featured;
-    return { item: rest as MegaNavItem, select: null };
-  }
   return null;
 }
 
@@ -167,9 +157,6 @@ export function copySub(item: NavItem, sub: SubSelection | null): ClipboardData 
   if (sub.kind === "grid-item" && item.type === "mega" && item.grid) {
     const g = item.grid.items[sub.gridIndex];
     return g ? { kind: "grid-item", gridItem: deepCopy(g) } : null;
-  }
-  if (sub.kind === "featured" && item.type === "mega" && item.featured) {
-    return { kind: "featured", featured: deepCopy(item.featured) };
   }
   return null;
 }
@@ -219,9 +206,6 @@ export function pasteSub(item: NavItem, target: SubSelection | null, data: Clipb
     items.splice(at, 0, deepCopy(data.gridItem));
     return { item: { ...item, grid: { ...item.grid, items } }, select: { kind: "grid-item", gridIndex: at } };
   }
-  if (data.kind === "featured" && data.featured && item.type === "mega") {
-    return { item: { ...item, featured: deepCopy(data.featured) }, select: { kind: "featured" } };
-  }
   return null;
 }
 
@@ -231,7 +215,6 @@ export function canPasteSub(item: NavItem, data: ClipboardData | null): boolean 
     case "column":
     case "link":
     case "grid-item":
-    case "featured":
       return item.type === "mega";
     case "child":
       return item.type === "dropdown";
@@ -252,8 +235,6 @@ export function canPasteAt(item: NavItem, target: SubSelection | null, data: Cli
       return item.type === "dropdown";
     case "grid-item":
       return item.type === "mega" && !!item.grid;
-    case "featured":
-      return item.type === "mega";
   }
 }
 
@@ -274,7 +255,6 @@ export function itemMatchesQuery(item: NavItem, query: string): boolean {
       hay.push(item.grid.heading ?? "");
       for (const g of item.grid.items) hay.push(g.title, g.desc ?? "");
     }
-    if (item.featured) hay.push(item.featured.title, item.featured.desc ?? "");
   }
   return hay.some(h => h.toLowerCase().includes(q));
 }
