@@ -243,6 +243,24 @@ describe("NavbarEditor interaction", () => {
     expect(nav.style.background).toBe("rgb(255, 247, 237)");
   });
 
+  it("adds saved themes to the preset grid as square custom tiles", () => {
+    render(<NavbarEditor />);
+    fireEvent.click(screen.getByText("Settings"));
+    fireEvent.click(screen.getByText("Theme Presets"));
+    const grid = screen.getByRole("group", { name: "Theme presets" });
+    fireEvent.change(screen.getByPlaceholderText("Theme name (e.g. Acme Corp)"), { target: { value: "Acme Corp" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const tile = within(grid).getByRole("button", { name: "Load custom theme Acme Corp" });
+    expect(within(tile).getByText("Custom")).toBeInTheDocument();
+    expect(within(tile).getByText(/Acme Corp/)).toBeInTheDocument();
+    expect(tile).toHaveStyle({ aspectRatio: "1" });
+    expect(screen.queryByRole("button", { name: "Load" })).not.toBeInTheDocument();
+    fireEvent.click(tile);
+    expect(screen.getByText(/Theme “Acme Corp” loaded/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete theme Acme Corp" }));
+    expect(within(grid).queryByRole("button", { name: "Load custom theme Acme Corp" })).not.toBeInTheDocument();
+  });
+
   it("imports pasted theme tokens and edits the imported colour palette", async () => {
     render(<NavbarEditor />);
     fireEvent.click(screen.getByText("Settings"));

@@ -167,12 +167,21 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
 
   const openContent = openId === "themes" ? (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 }}>
+      <div
+        role="group"
+        aria-label="Theme presets"
+        style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 20 }}
+      >
         {THEME_PRESETS.map(p => (
           <button
             key={p.name}
             onClick={() => { setPreset(p.name); onApplyTheme(p.theme); }}
             style={{
+              aspectRatio: "1",
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+              overflow: "hidden",
               textAlign: "left",
               cursor: "pointer",
               border: "2px solid",
@@ -183,7 +192,8 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
             }}
           >
             <div style={{
-              height: 30,
+              flex: 1,
+              minHeight: 0,
               borderRadius: 6,
               background: p.bg,
               border: "1px solid #e5e7eb",
@@ -197,9 +207,58 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
               <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
               <div style={{ width: 14, height: 4, borderRadius: 2, background: "#d1d5db" }} />
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#374151" }}>{p.name}</div>
+            <div style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: "#374151", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
           </button>
         ))}
+        {savedThemes.map(t => {
+          const colors = Object.values(t.tokens.light.colors);
+          const accent = t.tokens.light.colors.primary ?? colors[0] ?? "#6366f1";
+          const background = t.tokens.light.colors.background ?? "#f4f4f8";
+          const foreground = t.tokens.light.colors.foreground ?? "#374151";
+          const swatches = colors.length > 0 ? colors.slice(0, 3) : [accent, "#c7d2fe", "#e5e7eb"];
+          return (
+            <div key={t.name} style={{ position: "relative", minWidth: 0 }}>
+              <button
+                onClick={() => { setPreset(t.name); onSetTokens(t.tokens.light); toast(`Theme “${t.name}” loaded`, "success"); }}
+                aria-label={`Load custom theme ${t.name}`}
+                style={{
+                  aspectRatio: "1",
+                  display: "flex",
+                  flexDirection: "column",
+                  width: "100%",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  border: "2px solid",
+                  borderColor: preset === t.name ? accent : "#e5e7eb",
+                  borderRadius: 10,
+                  padding: 8,
+                  background: "#fff",
+                }}
+              >
+                <div style={{ flex: 1, minHeight: 0, borderRadius: 6, background, border: "1px solid #e5e7eb", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, padding: "24px 8px 8px", marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, fontWeight: 800, color: foreground, textTransform: "uppercase", letterSpacing: "0.08em" }}>Custom</span>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    {swatches.map((color, index) => (
+                      <span key={`${color}-${index}`} style={{ width: 18, height: 18, borderRadius: 5, background: color, border: "1px solid rgba(0,0,0,0.08)" }} />
+                    ))}
+                  </div>
+                </div>
+                <div style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: "#374151", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {t.name} <span style={{ color: "#9ca3af", fontWeight: 400 }}>v{t.version}</span>
+                </div>
+              </button>
+              <button
+                onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); toast(`Theme “${t.name}” deleted`, "info"); }}
+                aria-label={`Delete theme ${t.name}`}
+                style={{ position: "absolute", top: 12, right: 12, width: 26, height: 26, background: "#ffffffe8", border: "1px solid #e5e7eb", borderRadius: 6, color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+              >
+                <X size={12} />
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       {/* Import design system */}
@@ -373,9 +432,10 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
           <input value={themeName} onChange={e => setThemeName(e.target.value)} placeholder="Theme name (e.g. Acme Corp)" style={{ ...inputStyle, flex: 1 }} />
           <button
             onClick={() => {
-              if (!themeName.trim()) return;
+              const name = themeName.trim();
+              if (!name) return;
               saveTheme({
-                name: themeName.trim(),
+                name,
                 version: 1,
                 createdAt: Date.now(),
                 tokens: { light: tokens, dark: tokens },
@@ -383,7 +443,8 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
                 mappings,
               });
               setSavedThemes(listThemes());
-              toast(`Theme “${themeName.trim()}” saved`, "success");
+              setPreset(name);
+              toast(`Theme “${name}” saved`, "success");
               setThemeName("");
             }}
             style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 7, padding: "0 14px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}
@@ -391,22 +452,6 @@ export function DesignSettingsPanel({ appearance, onAppearanceField, onApplyThem
             Save
           </button>
         </div>
-        {savedThemes.length > 0 && (
-          <div style={{ marginTop: 10 }}>
-            {savedThemes.map(t => (
-              <div key={t.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: 12 }}>
-                <span style={{ flex: 1, fontWeight: 600, color: "#374151" }}>{t.name} <span style={{ color: "#9ca3af", fontWeight: 400 }}>v{t.version}</span></span>
-                <button
-                  onClick={() => { onSetTokens(t.tokens.light); toast(`Theme “${t.name}” loaded`, "success"); }}
-                  style={{ background: "#f5f3ff", border: "1px solid #c7c2f5", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 600, color: "#6366f1", cursor: "pointer" }}
-                >
-                  Load
-                </button>
-                <button onClick={() => { deleteTheme(t.name); setSavedThemes(listThemes()); toast(`Theme “${t.name}” deleted`, "info"); }} aria-label={`Delete theme ${t.name}`} style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", display: "flex", alignItems: "center", padding: 0 }}><X size={12} /></button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Map design tokens */}
